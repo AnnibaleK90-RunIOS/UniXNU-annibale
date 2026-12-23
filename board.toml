@@ -95,7 +95,7 @@ chip_id = "8142"
 unique_chip_id = "required"
 # 12 GiB DarwinBoot window: 13 GiB failed AllocateWindow because the 32 MiB
 # kernel-base alignment offset pushes the window past the 13 GiB free run.
-owned_memory_size = "0x300000000"
+owned_memory_size = "0x80000000"
 
 [bootimg]
 max_image_bytes = 100663296
