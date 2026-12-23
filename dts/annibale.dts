@@ -1,0 +1,16 @@
+/dts-v1/;
+/include/ "sm8750.dtsi"
+
+/ {
+    model = "REDMI K90 (annibale)";
+    compatible = "xiaomi,annibale", "qcom,sm8750";
+
+    // TODO: replace with the K90 memory map from stock/UEFI evidence.
+    memory@0 {
+        device_type = "memory";
+        reg = <0 0 0 0>;
+    };
+};
+
+// TODO: fill CPU status, GIC, reserved memory, UFS, display, touch, PMIC and
+// peripheral wiring from the K90 stock device tree and HackiOS port evidence.

@@ -1,0 +1,2 @@
+# Board XNU patches for annibale, one path per line in application order.
+# TODO: port the K90 XNU patches here once the kernel rebase starts.

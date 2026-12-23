@@ -1,0 +1,2 @@
+# Firmware inputs for annibale. Format: relative path | source | SHA-256 | consumer
+# TODO: extract from the K90 stock firmware package with scripts/extract-files.py and fill hashes; no firmware is redistributed here.
