@@ -81,6 +81,8 @@ trust_components = ["StaticTrustCache", "Cryptex1,SystemTrustCache", "Cryptex1,A
 # dedicated iOS 27 profile exists for K90.
 chip_id = "8142"
 unique_chip_id = "required"
+# 13 GiB window of the 16 GB sample (see the memory node in dts/annibale.dts).
+owned_memory_size = "0x340000000"
 
 [bootimg]
 max_image_bytes = 100663296

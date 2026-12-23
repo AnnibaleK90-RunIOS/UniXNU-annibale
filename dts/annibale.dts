@@ -5,14 +5,12 @@
     model = "REDMI K90 (annibale)";
     compatible = "xiaomi,annibale", "qcom,sm8750";
 
-    // TODO: the stock tree leaves /memory/reg as a placeholder and the loader injects
-    // memory from the UEFI map. On the 16 GB sample the largest free contiguous range
-    // measured on HackiOS UEFI is [0x8c0000000, 0xc00000000) (13 GiB); the 12 GB SKU
-    // reports a 9 GiB window. UniXNU needs one contiguous range: pick it from the
-    // UEFI map evidence before the first payload build.
-    memory@0 {
+    // 16 GB sample: the largest free contiguous UEFI range measured by the HackiOS
+    // loader is [0x8c0000000, 0xc00000000) (13 GiB). The 12 GB SKU reports a 9 GiB
+    // window; re-measure before supporting it with this tree.
+    memory@8c0000000 {
         device_type = "memory";
-        reg = <0 0 0 0>;
+        reg = <0x8 0xc0000000 0x3 0x40000000>;
     };
 
     aliases {
