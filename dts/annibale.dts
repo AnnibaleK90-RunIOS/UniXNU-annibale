@@ -5,22 +5,90 @@
     model = "REDMI K90 (annibale)";
     compatible = "xiaomi,annibale", "qcom,sm8750";
 
-    // TODO: replace with the K90 memory map from stock/UEFI evidence.
+    // TODO: the stock tree leaves /memory/reg as a placeholder and the loader injects
+    // memory from the UEFI map. On the 16 GB sample the largest free contiguous range
+    // measured on HackiOS UEFI is [0x8c0000000, 0xc00000000) (13 GiB); the 12 GB SKU
+    // reports a 9 GiB window. UniXNU needs one contiguous range: pick it from the
+    // UEFI map evidence before the first payload build.
     memory@0 {
         device_type = "memory";
         reg = <0 0 0 0>;
     };
+
+    aliases {
+        serial0 = &uart0;
+    };
+
+    chosen {
+        stdout-path = "serial0:115200n8";
+    };
+
+    reserved-memory {
+        #address-cells = <2>;
+        #size-cells = <2>;
+        ranges;
+
+        // GOP framebuffer / continuous splash, same range as the Mu-Silicium
+        // MemoryMapLib Display_Reserved entry.
+        splash_region: splash@fc800000 {
+            reg = <0 0xfc800000 0 0x2b00000>;
+            no-map;
+        };
+    };
+
+    // Console UART: QUP_1 SE7 (qcom,geni-debug-uart), 115200 8n1.
+    // The HackiOS loader deliberately leaves serial= off the command line because
+    // the QUP clock is off until the driver enables it.
+    uart0: serial@a9c000 {
+        compatible = "qcom,geni-debug-uart";
+        reg = <0 0xa9c000 0 0x4000>;
+        interrupt-parent = <&gic>;
+        interrupts = <0 0x243 4>;
+        status = "okay";
+    };
+
+    // Touch: Goodix over QUP_1 SE2 SPI (spi0), CS0, 15 MHz. IRQ GPIO 162,
+    // reset GPIO 161, panel-max 1156 x 2510.
+    spi@a88000 {
+        compatible = "qcom,geni-spi";
+        reg = <0 0xa88000 0 0x4000>;
+        #address-cells = <1>;
+        #size-cells = <0>;
+        status = "okay";
+
+        touch@0 {
+            compatible = "xiaomi,touch-spi";
+            reg = <0>;
+            spi-max-frequency = <15000000>;
+            // IRQ on GPIO 162 (falling edge, pull-down), reset on GPIO 161.
+            status = "okay";
+        };
+    };
+
+    // Display: MDP at 0xae00000, dual DSI ctrl/phy, P11 1156x2510 command-mode panel.
+    // Panel reset GPIO 98, TE GPIO 86; details are in docs/analysis/annibale-hw-map.md.
+    mdss_mdp@ae00000 {
+        compatible = "qcom,sde-kms";
+        reg = <0 0xae00000 0 0x100000>;
+        status = "okay";
+    };
+
+    // Storage: UFS host in the SoC DTSI at 0x1d84000; keep disabled until
+    // the storage component and its PHY/interrupt inputs are selected.
+    // &ufs { status = "okay"; };
+
+    // apps_smmu at 0x15000000 and GPU SMMU at 0x3da0000 stay disabled until the
+    // corresponding components are selected.
 };
 
-// TODO: fill CPU status, GIC, reserved memory, UFS, display, touch, PMIC and
-// peripheral wiring from the K90 stock device tree and HackiOS port evidence.
-
-// SM8750 is an eight-core SoC; the shared DTSI defines the MPIDR affinities.
-&cpu0 { status = "okay"; };
-&cpu1 { status = "okay"; };
-&cpu2 { status = "okay"; };
-&cpu3 { status = "okay"; };
-&cpu4 { status = "okay"; };
-&cpu5 { status = "okay"; };
-&cpu6 { status = "okay"; };
-&cpu7 { status = "okay"; };
+// CPU topology: cpu0-5 are the efficiency cluster (MPIDR 0..0x500),
+// cpu6-7 the prime cluster (MPIDR 0x10000, 0x10100).
+// Source: docs/plan/2026-12-20-cpu-cluster-scheduling-design.md.
+&cpu0 { compatible = "arm,armv8"; unixnu,cluster-type = "E"; status = "okay"; };
+&cpu1 { compatible = "arm,armv8"; unixnu,cluster-type = "E"; status = "okay"; };
+&cpu2 { compatible = "arm,armv8"; unixnu,cluster-type = "E"; status = "okay"; };
+&cpu3 { compatible = "arm,armv8"; unixnu,cluster-type = "E"; status = "okay"; };
+&cpu4 { compatible = "arm,armv8"; unixnu,cluster-type = "E"; status = "okay"; };
+&cpu5 { compatible = "arm,armv8"; unixnu,cluster-type = "E"; status = "okay"; };
+&cpu6 { compatible = "arm,armv8"; unixnu,cluster-type = "P"; status = "okay"; };
+&cpu7 { compatible = "arm,armv8"; unixnu,cluster-type = "P"; status = "okay"; };
