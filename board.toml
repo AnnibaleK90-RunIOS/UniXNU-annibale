@@ -39,11 +39,17 @@ source = "device:dts/annibale.dts"
 include_dirs = ["soc:dts"]
 
 [firmware]
-# TODO: fill from the uefi-annibale checkout once it exists (K90Hackios-Dev).
-config = "REQUIRED_UEFI_CONFIG"
-dsc = "REQUIRED_UEFI_DSC"
-fd = "REQUIRED_UEFI_FD"
-packages = ["{uefi}", "{tree}/package", "{tree}/drivers/DarwinBoot", "{edk2}"]
+# uefi-annibale is the K90Hackios-Dev fork of the K90 Mu-Silicium tree.
+# TODO: add the UniXNU modules (UniXNUDxe, UniXNU menu, UniXNURamDiskDxe, DarwinBoot)
+# to the annibale DSC/FDF before building.
+config = "annibale"
+dsc = "Platforms/Xiaomi/annibalePkg/annibale.dsc"
+fd = "Build/annibalePkg/{target}_CLANGPDB/FV/SILICIUM_UEFI.fd"
+packages = [
+  "{uefi}", "{uefi}/Platforms/Xiaomi", "{tree}/package", "{tree}/drivers/DarwinBoot", "{edk2}",
+  "{uefi}/Common/Mu", "{uefi}/Common/Mu_OEM_Sample", "{uefi}/Silicon/Qualcomm",
+  "{uefi}/Silicon/Silicium", "{uefi}/Silicium-ACPI",
+]
 
 [payload]
 volume = "UNIXNUAN"
