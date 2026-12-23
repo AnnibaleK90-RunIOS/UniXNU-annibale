@@ -856,7 +856,8 @@
       "0xfffffe000b55be5c": 1,
       "0xfffffe000b5ab7a0": 1,
       "0xfffffe000b5be100": 1,
-      "0xfffffe000b5be330": 1
+      "0xfffffe000b5be330": 1,
+      "0xfffffe000adb7cbc": 1
     },
     "com.apple.driver.ApplePMGR": {
       "0xfffffe000acf27ec": 1,
@@ -1700,7 +1701,8 @@
       "0xfffffe000b4fa068": 1,
       "0xfffffe000b525844": 1,
       "0xfffffe000b54c124": 1,
-      "0xfffffe000b55be5c": 1
+      "0xfffffe000b55be5c": 1,
+      "0xfffffe000af50c9c": 1
     },
     "com.apple.iokit.IOHDCPFamily": {
       "0xfffffe000acf450c": 1,
@@ -2383,7 +2385,9 @@
       "0xfffffe000b5ab7a0": 1,
       "0xfffffe000b5ac7d0": 1,
       "0xfffffe000b5be100": 1,
-      "0xfffffe000b5be330": 1
+      "0xfffffe000b5be330": 1,
+      "0xfffffe000acecea0": 1,
+      "0xfffffe000adb7cbc": 1
     }
   }
 }

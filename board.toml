@@ -9,9 +9,10 @@ description = "REDMI K90 (annibale, SM8750, Adreno 830) UniXNU bring-up; reposit
 kit = "annibale"
 
 [arch]
-# Default UniXNU layout: 16 KiB CPU pages + 4 KiB GPU SMMU pages.
-# TODO: confirm against the K90 HackiOS drivers (DMA/IOMMU assumptions) before the first kernel build.
-page_size = 16384
+# K90's EL2/hypervisor admits only 4 KiB EL1 stage-1 page tables (the working
+# HackiOS K90 kernel also builds with 4K TCR granules); a 16 KiB UniXNU kernel
+# stalls immediately after SCTLR_EL1.M.
+page_size = 4096
 
 [components]
 # Baseline selection that resolves against the published component catalog.
