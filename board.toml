@@ -31,8 +31,18 @@ include = [
 
 [kernel]
 defconfig = "annibale_defconfig"
+archives = [
+  "build-corecrypto-14.py",
+  "build-corecrypto-14.py --namespace",
+  "build-libpthread-kernel.py",
+  "device:scripts/build-fileset-reference-linux.py",
+]
 config_fragments = ["arch:configs/common.config", "soc:configs/sm8750.config", "os:configs/ipados.config"]
 patch_series = ["arch:patches/xnu/series", "device:patches/xnu/soc-series", "os:patches/xnu/series", "device:patches/xnu/series"]
+
+[kernel.prelink]
+# Experimental minimal-board baseline: records the known unresolved closure and stubs.
+regression_policy = "device:policies/bringup-prelink-policy.json"
 
 [device_tree]
 source = "device:dts/annibale.dts"
@@ -59,8 +69,8 @@ ENABLE_SECUREBOOT = "0"
 
 [payload]
 volume = "UNIXNUAN"
-# The K90 iOS slot (boot_b) is 96 MiB; the payload volume plus the UEFI image must fit in it.
-size_mib = 64
+# The K90 iOS slot (boot_b) is 96 MiB; 92 MiB payload plus the 3 MiB UEFI fits on paper.
+size_mib = 92
 loader = "firmware"
 title = "UniXNU · annibale"
 kernel_args = ["-v"]
@@ -68,6 +78,8 @@ timeout = 5
 shutdown = false
 
 [payload.runtime]
+# Bring-up stage: no Data seed or signed runtime layer yet; enable once a seed exists.
+enabled = false
 tool = "scripts/build-boot-runtime.py"
 target = "ios27"
 build = "24A446"

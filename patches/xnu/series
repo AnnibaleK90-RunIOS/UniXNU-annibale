@@ -1,2 +1,5 @@
 # Board patch paths, one per line in application order.
 annibale-smp.patch
+annibale-pgo-stubs.patch
+annibale-link-stubs.patch
+annibale-kernel-stack-shift.patch

@@ -2,7 +2,7 @@
 
 REDMI K90（`annibale`，SM8750 / 骁龙 8 至尊版，Adreno 830）的 [UniXNU](https://github.com/UniXNU/UniXNU) 设备端口仓库。
 
-> **状态：UEFI 固件已能构建，系统尚不可启动。** 当前完成了 UniXNU format 2 配置解析与 `uefi-annibale` 的 UniXNU 模块集成，`./unixnu build firmware` 可产出 3 MiB `SILICIUM_UEFI.fd`；内核、payload、用户态与板级硬件输入仍未完成。
+> **状态：已有可做真机试启动的镜像，但尚未上机验证。** XNU 内核、板级 package、UEFI 固件、92 MiB payload 与 `boot.img` 已在 Linux 主机构建成功；payload 目前没有 Data 种子与信任缓存（`payload.runtime.enabled = false`），prelink 使用 bring-up 基线（481 个未解析闭包引用、2378 个打桩点），`hardware_tested = false`。
 >
 > 主机侧已完成：`./unixnu defconfig`、`fetch`、`status`、`tree` 与 `porting-record.py check` 均通过（UniXNU `6a8a363`），`unixnu.lock` 已固定源码提交；`annibale.dts` 已启用 8 个 CPU 并能用 `dtc` 编译，内存与其余外设节点仍是占位。
 
@@ -55,6 +55,32 @@ Linux 主机上 `./unixnu build kernel` 依赖 `/opt/unixnu-linux`（UniXNU 的 
 - CMake 3.26 以上（libdispatch 要求，Ubuntu 22.04 自带的 3.25 不够）。
 - `unifdef` 2.12 以上（2.10 解析 `bsd/net/pfvar.h` 会报 premature EOF）。
 - 打了 `patches/toolchain/clang-ptrauth-auth-null.patch` 的 clang 24（补上 XNU 使用的四参数 `__ptrauth(..., "authenticates-null-values")`；补丁取自 `dddqmmx/UniXNU-diting`，Apache-2.0 WITH LLVM-exception，对应 LLVM `58c46bae`）。
+
+## 当前构建产物（Linux 主机）
+
+构建命令（UniXNU checkout 在 `../UniXNU`、UEFI checkout 在 `../uefi-annibale`）：
+
+```sh
+cd ../UniXNU
+./unixnu build kernel  -D ../UniXNU-annibale
+./unixnu build package -D ../UniXNU-annibale
+./unixnu build firmware -D ../UniXNU-annibale --uefi ../uefi-annibale
+./unixnu build payload -D ../UniXNU-annibale --unique-chip-id 00000001
+./unixnu bootimg -D ../UniXNU-annibale --uefi ../uefi-annibale \
+  --fd ../uefi-annibale/Build/annibalePkg/DEBUG_CLANGPDB/FV/SILICIUM_UEFI.fd \
+  --dtb ../uefi-annibale/Resources/DTBs/annibale.dtb
+```
+
+产物在 `out/annibale/ipados-27.0.1-24A446/annibale/`：
+
+- `kernel/kernel.macho`：95,092,736 B，SHA-256 `aa1e858868635361e70186ea017ea4cc9cd4024f2c6d93d5b6a7263eb625dbc5`
+- `payload/payload.img`：92 MiB，SHA-256 `db9dc6f9f7a85e3128f8ac919db2b28d79d76bd47fcf55b60484bc8e752fc840`
+- `boot/boot.img`：31,612,928 B，SHA-256 `f62a39724eb835bff61230ea04ea35fd056fb634764b5b82620ad49f4b938b3c`
+- `boot/boot.json`：`hardware_tested: false`，记录 FD、DTB 与 image 哈希
+
+### 实机测试前
+
+这份镜像还只是 bring-up 候选：没有 Data 种子、信任缓存、显示/触摸/存储/GPU 等组件；`payload.runtime.enabled = false`；prelink 的 `policies/bringup-prelink-policy.json` 记录了当前 481 个未解析闭包引用和 2378 个打桩点。上机前先备份当前可用的 `boot-ios.img` 和分区表，只做 `fastboot boot boot.img` 临时启动（不写 `boot_b`），记录串口/屏幕停在哪个阶段，再决定下一步。
 
 ## 下一步
 
