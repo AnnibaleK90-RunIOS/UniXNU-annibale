@@ -14,3 +14,13 @@
 
 // TODO: fill CPU status, GIC, reserved memory, UFS, display, touch, PMIC and
 // peripheral wiring from the K90 stock device tree and HackiOS port evidence.
+
+// SM8750 is an eight-core SoC; the shared DTSI defines the MPIDR affinities.
+&cpu0 { status = "okay"; };
+&cpu1 { status = "okay"; };
+&cpu2 { status = "okay"; };
+&cpu3 { status = "okay"; };
+&cpu4 { status = "okay"; };
+&cpu5 { status = "okay"; };
+&cpu6 { status = "okay"; };
+&cpu7 { status = "okay"; };

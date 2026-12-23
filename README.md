@@ -3,6 +3,8 @@
 REDMI K90（`annibale`，SM8750 / 骁龙 8 至尊版，Adreno 830）的 [UniXNU](https://github.com/UniXNU/UniXNU) 设备端口仓库。
 
 > **状态：仓库骨架（scaffold），尚不可构建或启动。** 当前只有 UniXNU format 2 设备仓的配置骨架和端口记录，硬件输入、驱动与镜像组装都还没有完成。
+>
+> 主机侧已完成：`./unixnu defconfig`、`fetch`、`status`、`tree` 与 `porting-record.py check` 均通过（UniXNU `6a8a363`），`unixnu.lock` 已固定源码提交；`annibale.dts` 已启用 8 个 CPU 并能用 `dtc` 编译，内存与其余外设节点仍是占位。
 
 ## 范围与目标
 
