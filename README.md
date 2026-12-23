@@ -2,7 +2,7 @@
 
 REDMI K90（`annibale`，SM8750 / 骁龙 8 至尊版，Adreno 830）的 [UniXNU](https://github.com/UniXNU/UniXNU) 设备端口仓库。
 
-> **状态：仓库骨架（scaffold），尚不可构建或启动。** 当前只有 UniXNU format 2 设备仓的配置骨架和端口记录，硬件输入、驱动与镜像组装都还没有完成。
+> **状态：UEFI 固件已能构建，系统尚不可启动。** 当前完成了 UniXNU format 2 配置解析与 `uefi-annibale` 的 UniXNU 模块集成，`./unixnu build firmware` 可产出 3 MiB `SILICIUM_UEFI.fd`；内核、payload、用户态与板级硬件输入仍未完成。
 >
 > 主机侧已完成：`./unixnu defconfig`、`fetch`、`status`、`tree` 与 `porting-record.py check` 均通过（UniXNU `6a8a363`），`unixnu.lock` 已固定源码提交；`annibale.dts` 已启用 8 个 CPU 并能用 `dtc` 编译，内存与其余外设节点仍是占位。
 
@@ -50,7 +50,7 @@ python3 scripts/porting-record.py check --device ../UniXNU-annibale
 
 ## 下一步
 
-1. 补 `uefi-annibale`（基于 K90Hackios-Dev 的 Mu-Silicium fork），填 `board.toml` 的 `[firmware]`。
+1. 已建 `uefi-annibale` 并跑通固件构建（提交 `2b68c31`），下一步补内核与 payload 构建输入。
 2. 从 K90 原厂 DTS 与现有 HackiOS 文档收集内存图、CPU/GIC、UFS、显示、触摸、电源、无线与基带输入，逐项写进 `dts/annibale.dts` 与 `porting.toml`。
 3. 决定页表模式（16 KiB / 4 KiB CPU）并核对 K90 现有 DMA/IOMMU 驱动。
 4. 评估 iOS 27 独立 profile 与 27 的 ABI 差异（`_posix_spawnattr`、共享区大小等）。
@@ -63,7 +63,7 @@ python3 scripts/porting-record.py check --device ../UniXNU-annibale
 - [UniXNU 设备仓库格式](https://unixnu.com/porting/device-repository)
 - [UniXNU 组件目录](https://unixnu.com/reference/components)
 - [UniXNU 迁移指南](https://unixnu.com/porting/migration)
-- K90 HackiOS 工作区：[K90Hackios-Dev/hackios-redmi-k90-annibale](https://github.com/K90Hackios-Dev/hackios-redmi-k90-annibale)
+- K90 HackiOS 工作区：[AnnibaleK90-RunIOS/hackios-redmi-k90-annibale](https://github.com/AnnibaleK90-RunIOS/hackios-redmi-k90-annibale)
 - 同 SoC 参考端口：[UniXNU-Pagani_SM8750](https://github.com/Shad0w23333/UniXNU-Pagani_SM8750)、[UniXNU_dodge_SM8750](https://github.com/lihenggui/UniXNU_dodge_SM8750)
 
 ## 许可

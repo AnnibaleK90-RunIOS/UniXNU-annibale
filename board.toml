@@ -39,7 +39,7 @@ source = "device:dts/annibale.dts"
 include_dirs = ["soc:dts"]
 
 [firmware]
-# uefi-annibale is the K90Hackios-Dev fork of the K90 Mu-Silicium tree; its DSC/FDF
+# uefi-annibale is the AnnibaleK90-RunIOS fork of the K90 Mu-Silicium tree; its DSC/FDF
 # carry the UniXNU modules (UniXNUDxe, UniXNU menu, UniXNURamDiskDxe, DarwinBoot).
 config = "annibale"
 dsc = "Platforms/Xiaomi/annibalePkg/annibale.dsc"

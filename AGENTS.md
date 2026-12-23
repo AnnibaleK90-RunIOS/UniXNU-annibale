@@ -22,7 +22,7 @@
 - GPU 主线为 `NativeMetal`（`--gpu-backend native`）；`AdrenoMetal`/`--gpu-backend m2v` 只是已弃用的回退。Adreno 830 的支持目前不在官方组件目录中。
 - 保持 `scripts/package.sh` 原样，不修改；板级差异只写进 `board.toml`、`package/` 和板级脚本。
 - K90 的 `boot_b` 为 96 MiB，`[bootimg] max_image_bytes = 100663296` 不可放宽；任何刷写前先保留可回退的 `boot-ios.img`，不要碰 Android 所在槽位。
-- 触及 K90 现有 HackiOS 源码或设备操作时，遵守 [hackios-redmi-k90-annibale](https://github.com/K90Hackios-Dev/hackios-redmi-k90-annibale) 的 AGENTS.md 约束（分区备份、单机串行测试、日志与大目录检索限制）。
+- 触及 K90 现有 HackiOS 源码或设备操作时，遵守 [hackios-redmi-k90-annibale](https://github.com/AnnibaleK90-RunIOS/hackios-redmi-k90-annibale) 的 AGENTS.md 约束（分区备份、单机串行测试、日志与大目录检索限制）。
 - 端口记录（`porting.toml`）随实际进展更新；没有实测证据前保持 `planned`，不要提前写成 `host-verified` 或 `device-verified`。
 
 ## 本地构建与排查
