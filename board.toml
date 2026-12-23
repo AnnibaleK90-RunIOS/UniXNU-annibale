@@ -74,6 +74,7 @@ size_mib = 92
 loader = "firmware"
 title = "UniXNU · annibale"
 kernel_args = ["-v"]
+panic_screen = true
 timeout = 5
 shutdown = false
 
