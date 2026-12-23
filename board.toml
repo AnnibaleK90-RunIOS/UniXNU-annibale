@@ -32,7 +32,7 @@ include = [
 [kernel]
 defconfig = "annibale_defconfig"
 config_fragments = ["arch:configs/common.config", "soc:configs/sm8750.config", "os:configs/ipados.config"]
-patch_series = ["arch:patches/xnu/series", "os:patches/xnu/series", "device:patches/xnu/series"]
+patch_series = ["arch:patches/xnu/series", "device:patches/xnu/soc-series", "os:patches/xnu/series", "device:patches/xnu/series"]
 
 [device_tree]
 source = "device:dts/annibale.dts"

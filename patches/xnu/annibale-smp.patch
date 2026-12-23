@@ -1,0 +1,43 @@
+diff --git a/osfmk/arm64/machine_routines.c b/osfmk/arm64/machine_routines.c
+index 4ad3063..fc62c15 100644
+--- a/osfmk/arm64/machine_routines.c
++++ b/osfmk/arm64/machine_routines.c
+@@ -104,8 +104,9 @@ SECURITY_READ_ONLY_LATE(uint64_t) cluster_pio_ro_ctl_mask_glb = 0;
+ #include <kern/kpc.h>
+ #endif /* CONFIG_CPU_COUNTERS */
+ 
+-#define MPIDR_CPU_ID(mpidr_el1_val)             (((mpidr_el1_val) & MPIDR_AFF0_MASK) >> MPIDR_AFF0_SHIFT)
+-#define MPIDR_CLUSTER_ID(mpidr_el1_val)         (((mpidr_el1_val) & MPIDR_AFF1_MASK) >> MPIDR_AFF1_SHIFT)
++/* SM8750: cores report in Aff1 and clusters in Aff2. */
++#define MPIDR_CPU_ID(mpidr_el1_val)             (((mpidr_el1_val) & MPIDR_AFF1_MASK) >> MPIDR_AFF1_SHIFT)
++#define MPIDR_CLUSTER_ID(mpidr_el1_val)         (((mpidr_el1_val) & MPIDR_AFF2_MASK) >> MPIDR_AFF2_SHIFT)
+ 
+ #if HAS_CLUSTER
+ static uint8_t cluster_initialized = 0;
+diff --git a/osfmk/kern/sched_clutch.c b/osfmk/kern/sched_clutch.c
+index 9d423cf..0d6be89 100644
+--- a/osfmk/kern/sched_clutch.c
++++ b/osfmk/kern/sched_clutch.c
+@@ -3355,7 +3355,8 @@ const struct sched_dispatch_table sched_clutch_dispatch = {
+ 	.initial_thread_sched_mode                      = sched_clutch_initial_thread_sched_mode,
+ 	.processor_runq_count                           = sched_clutch_runq_count,
+ 	.processor_bound_count                          = sched_clutch_processor_bound_count,
+-	.multiple_psets_enabled                         = TRUE,
++	/* SM8750: keep one sched pset until Edge supports two hardware clusters. */
++	.multiple_psets_enabled                         = FALSE,
+ 	.avoid_processor_enabled                        = FALSE,
+ 	.thread_avoid_processor                         = NULL,
+ 	.update_thread_bucket                           = sched_clutch_update_thread_bucket,
+diff --git a/pexpert/pexpert/arm64/BCM2837.h b/pexpert/pexpert/arm64/BCM2837.h
+index 015fe98..2854660 100644
+--- a/pexpert/pexpert/arm64/BCM2837.h
++++ b/pexpert/pexpert/arm64/BCM2837.h
+@@ -7,6 +7,8 @@
+ 
+ #define NO_MONITOR 1
+ #define NO_ECORE 1
++#define HAS_CLUSTER 1
++#define NO_CPU_OVRD 1
+ 
+ #define BCM2837
+ #define ARM_ARCH_TIMER

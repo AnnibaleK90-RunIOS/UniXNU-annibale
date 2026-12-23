@@ -48,6 +48,14 @@ python3 scripts/porting-record.py check --device ../UniXNU-annibale
 ../UniXNU-annibale/scripts/package.sh --dry-run --os 27 --page-size 16k --gpu-backend native
 ```
 
+## Linux 主机构建注意事项
+
+Linux 主机上 `./unixnu build kernel` 依赖 `/opt/unixnu-linux`（UniXNU 的 `scripts/linux/setup-toolchain.py`），另外还需要：
+
+- CMake 3.26 以上（libdispatch 要求，Ubuntu 22.04 自带的 3.25 不够）。
+- `unifdef` 2.12 以上（2.10 解析 `bsd/net/pfvar.h` 会报 premature EOF）。
+- 打了 `patches/toolchain/clang-ptrauth-auth-null.patch` 的 clang 24（补上 XNU 使用的四参数 `__ptrauth(..., "authenticates-null-values")`；补丁取自 `dddqmmx/UniXNU-diting`，Apache-2.0 WITH LLVM-exception，对应 LLVM `58c46bae`）。
+
 ## 下一步
 
 1. 已建 `uefi-annibale` 并跑通固件构建（提交 `2b68c31`），下一步补内核与 payload 构建输入。

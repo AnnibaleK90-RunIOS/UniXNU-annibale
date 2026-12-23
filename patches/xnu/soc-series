@@ -1,0 +1,4 @@
+# Only the PMGR hook from the pinned SM8750 series is still needed: the zzz-boot-progress
+# patch quotes its bsd_init.c block. sm8750-smp.patch in that series conflicts with the
+# current arm64 Aff2 patch; annibale-smp.patch carries the remaining K90 delta.
+arch:../../../patches/xnu/sheng-platform-power.patch
