@@ -1646,9 +1646,12 @@ static void publishThread (void *, wait_result_t)
       gRootDiagnostic.publicationWindow = index;
       bool ready = false;
       // Diagnostic mode affects reporting only, never the dependency gate.
-      for (unsigned tick = 0; tick <= 300; ++tick) {
+      // Keep the first media gate short so the diagnostic snapshot reaches the screen
+      // before the kernel's 30s root wait expires.
+      unsigned limit = (!strcmp (device->windowLabel (), "OS") && uuid && uuid[0]) ? 120 : 300;
+      for (unsigned tick = 0; tick <= limit; ++tick) {
         ready = mediaWithUuidExists (uuid, device);
-        if (ready || tick == 300) break;
+        if (ready || tick == limit) break;
         IOSleep (100);
       }
       IOLog ("NativeUfs: %s volume %s %s\n", device->windowLabel (), uuid, ready ? "ready" : "not ready");
