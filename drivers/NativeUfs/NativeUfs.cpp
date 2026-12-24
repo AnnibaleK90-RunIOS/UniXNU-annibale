@@ -1557,11 +1557,14 @@ static NativeUfs *gPendingProvider;
 static bool mediaWithUuidExists (const char *uuid, NativeUfsBlock *window)
 {
   OSDictionary *matching = IOService::serviceMatching ("IOMedia");
-  OSDictionary *properties = OSDictionary::withCapacity (1);
-  OSString *wanted = OSString::withCString (uuid);
+  bool byUuid = uuid && uuid[0];
+  OSDictionary *properties = byUuid ? OSDictionary::withCapacity (1) : nullptr;
+  OSString *wanted = byUuid ? OSString::withCString (uuid) : nullptr;
   bool found = false;
-  if (matching && properties && wanted && properties->setObject ("UUID", wanted) &&
-      matching->setObject ("IOPropertyMatch", properties)) {
+  // Unverified bring-up leaves the signed UUID empty; wait for any IOMedia whose provider chain
+  // reaches this window instead of matching the UUID property.
+  if (matching && (!byUuid || (properties && wanted && properties->setObject ("UUID", wanted))) &&
+      (!byUuid || matching->setObject ("IOPropertyMatch", properties))) {
     OSIterator *iterator = IOService::getMatchingServices (matching);
     if (iterator) {
       for (unsigned matches = 0; matches < 64 && !found; ++matches) {
