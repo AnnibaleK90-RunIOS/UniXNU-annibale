@@ -63,18 +63,18 @@ if result.returncode:
 # prelinked addresses below (24B156 kernelcache). Bind the small set of C++ symbols
 # NativeUfs imports to the original kext instead of compiling a second class copy.
 data_bindings = {
-    '__ZTV20IOBlockStorageDevice': 0xfffffe000838d518,
-    '__ZN20IOBlockStorageDevice10gMetaClassE': 0xfffffe000b9f5c20,
+    '__ZTV20IOBlockStorageDevice': 0xfffffff00838d518,
+    '__ZN20IOBlockStorageDevice10gMetaClassE': 0xfffffff00b9f5c20,
 }
 function_bindings = {
-    '__ZN20IOBlockStorageDeviceC2EPK11OSMetaClass': 0xfffffe000a35766c,
-    '__ZN20IOBlockStorageDevice4initEP12OSDictionary': 0xfffffe000a35773c,
-    '__ZNK20IOBlockStorageDevice11getPropertyEPK8OSSymbol': 0xfffffe000a3577d0,
-    '__ZN20IOBlockStorageDevice13setPropertiesEP8OSObject': 0xfffffe000a3578cc,
-    '__ZN20IOBlockStorageDevice11requestIdleEv': 0xfffffe000a357a3c,
-    '__ZN20IOBlockStorageDevice7doUnmapEP26IOBlockStorageDeviceExtentjj': 0xfffffe000a357a4c,
-    '__ZN20IOBlockStorageDevice13doSetPriorityEP26IOBlockStorageDeviceExtentjh': 0xfffffe000a357a5c,
-    '__ZN20IOBlockStorageDevice20doGetProvisionStatusEyyPjP35IOBlockStorageProvisionDeviceExtenty': 0xfffffe000a357ab0,
+    '__ZN20IOBlockStorageDeviceC2EPK11OSMetaClass': 0xfffffff00a35766c,
+    '__ZN20IOBlockStorageDevice4initEP12OSDictionary': 0xfffffff00a35773c,
+    '__ZNK20IOBlockStorageDevice11getPropertyEPK8OSSymbol': 0xfffffff00a3577d0,
+    '__ZN20IOBlockStorageDevice13setPropertiesEP8OSObject': 0xfffffff00a3578cc,
+    '__ZN20IOBlockStorageDevice11requestIdleEv': 0xfffffff00a357a3c,
+    '__ZN20IOBlockStorageDevice7doUnmapEP26IOBlockStorageDeviceExtentjj': 0xfffffff00a357a4c,
+    '__ZN20IOBlockStorageDevice13doSetPriorityEP26IOBlockStorageDeviceExtentjh': 0xfffffff00a357a5c,
+    '__ZN20IOBlockStorageDevice20doGetProvisionStatusEyyPjP35IOBlockStorageProvisionDeviceExtenty': 0xfffffff00a357ab0,
 }
 asm = ['.text', '.p2align 2', '.globl __ZN20IOBlockStorageDeviceD2Ev', '__ZN20IOBlockStorageDeviceD2Ev:', '    b __ZN9IOServiceD2Ev']
 for name, value in sorted(function_bindings.items()):
