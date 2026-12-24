@@ -58,7 +58,19 @@ result = subprocess.run(command, cwd=record['directory'], stdout=subprocess.PIPE
 (out / 'compile.log').write_text(result.stdout)
 if result.returncode:
     raise SystemExit(result.stdout[-5000:])
+
+# Provide the public IOBlockStorageDevice base class from IOStorageFamily source so the
+# block driver's C++ vtable/metaclass references resolve inside the kernel.
+block_obj = out / 'IOBlockStorageDevice.o'
+block_command = list(command)
+block_command = [str(ROOT / 'refer/IOStorageFamily/IOBlockStorageDevice.cpp') if x == str(source) else str(block_obj) if x == str(obj) else x for x in block_command]
+block_command += ['-I', str(ROOT / 'refer/IOStorageFamily'), '-Wno-error']
+block_result = subprocess.run(block_command, cwd=record['directory'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+(out / 'compile-IOBlockStorageDevice.log').write_text(block_result.stdout)
+if block_result.returncode:
+    raise SystemExit(block_result.stdout[-5000:])
+
 archive = out / 'libShengUfs.a'
 archive.unlink(missing_ok=True)
-subprocess.run(['xcrun', 'ar', 'rcs', str(archive), str(obj)], check=True)
+subprocess.run(['/usr/bin/llvm-ar', 'rcs', str(archive), str(obj), str(block_obj)], check=True)
 print(f'NativeUfs: {TRIPLE} object and archive built at {archive}')

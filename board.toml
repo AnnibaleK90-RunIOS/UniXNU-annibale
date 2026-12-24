@@ -79,7 +79,7 @@ loader = "firmware"
 title = "UniXNU · annibale"
 # 4 KiB CPU pages + native-4k-block-split.patch need the contiguous-hint path
 # disabled, or arm_vm_prot_finalize() asserts at arm_vm_init.c:1109.
-kernel_args = ["-v", "use_contiguous_hint=0", "iokit_iomd_setownership_enabled=0", "native-ufs-root=1", "native-ufs-diagnostics=1"]
+kernel_args = ["-v", "use_contiguous_hint=0", "iokit_iomd_setownership_enabled=0", "native-ufs-probe=10", "native-ufs-diagnostics=1"]
 panic_screen = true
 timeout = 5
 shutdown = false
@@ -96,6 +96,7 @@ data_gib = 64
 trust_components = ["StaticTrustCache", "Cryptex1,SystemTrustCache", "Cryptex1,AppTrustCache"]
 
 [payload.adt]
+root_match_volume_uuid = "2913A3C9-CACD-44DB-A47E-90F19C3610A5"
 # iOS 27.2.1 24B156, iPhone18,2 (V54AP) BuildIdentity.
 chip_id = "0x8150"
 unique_chip_id = "required"
@@ -110,6 +111,13 @@ max_image_bytes = 100663296
 header_version = 4
 embed_ramdisk_in_kernel = true
 ramdisk_compression = "uefi-chunks"
+
+[userdata]
+# Existing HackiOS darwin partition on this K90 (GPT read 2026-12-24): 16 GiB.
+first_lba = 72000512
+last_lba = 76194815
+lba_bytes = 4096
+
 
 [package]
 unixnu = "../UniXNU"
