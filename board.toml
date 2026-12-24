@@ -76,7 +76,9 @@ volume = "UNIXNUAN"
 size_mib = 92
 loader = "firmware"
 title = "UniXNU · annibale"
-kernel_args = ["-v"]
+# 4 KiB CPU pages + native-4k-block-split.patch need the contiguous-hint path
+# disabled, or arm_vm_prot_finalize() asserts at arm_vm_init.c:1109.
+kernel_args = ["-v", "use_contiguous_hint=0"]
 panic_screen = true
 timeout = 5
 shutdown = false
