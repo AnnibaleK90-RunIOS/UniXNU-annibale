@@ -1952,7 +1952,10 @@ bool NativeUfs::startRoot (IOService *provider)
       }
       return true;
 #else
-      return false; // Root publication requires owner verification in every build.
+      // Bring-up transport only: with the verified-root policy bundle absent, an explicit
+      // boot argument permits publishing the SHNGROOT windows without owner verification.
+      int allow = 0;
+      return PE_parse_boot_argn ("native-ufs-allow-unverified", &allow, sizeof (allow)) && allow != 0;
 #endif
     }
     bool schedule () {
