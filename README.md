@@ -17,7 +17,7 @@ REDMI K90（`annibale`，SM8750 / 骁龙 8 至尊版，Adreno 830）的 [UniXNU]
 
 - **已通过真机**：UEFI 菜单、SPMI PMIC 按键（PWR=Enter、VOL±）、panic 屏；2 GiB 窗口下 DarwinBoot 退出 boot services 并交接内核；EL1 启动代码、页表构造、MMU 开启、`arm_init`。
 - **已定位并修复**：16K 页表模式下 `msr SCTLR_EL1` 后卡死（改用 4K）；arm64e 缺少 `-fptrauth-function-pointer-type-discrimination` 导致原 corecrypto 的 `kmod_info.start` PAC 校验失败；XnuPrelink 24A446 符号缺失导致 corecrypto 调用未映射地址。
-- **当前目标**：切到 iOS 27.2.1（24B156）；XnuPrelink 带 24B156 审查映射（`fixtures/fileset-24B156-symbols.json`，strict prelink，无 `--allow-missing`），OS profile 提供 iPhone18,2 的 prelink roots 和 AMFI `early_security_init`。
+- **当前目标**：切到 iOS 27.2.1（24B156）；XnuPrelink 带 24B156 审查映射（`fixtures/fileset-24B156-symbols.json`），OS profile 提供 iPhone18,2 的 prelink roots 和 AMFI `early_security_init`。当前最小 annibale 内核与 24B156 kext 之间仍有 668 个未解析引用，bring-up 镜像暂时在 `[kernel.prelink]` 里用 `--allow-missing` 生成，后续再逐项清零。
 - **尚未开始**：`bsd_init`、launchd、显示/触摸/存储/USB/GPU/网络/音频/基带等驱动和用户态；按 [docs/driver-port-map.md](docs/driver-port-map.md) 的优先级推进。
 
 ## 文件说明

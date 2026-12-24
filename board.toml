@@ -43,7 +43,9 @@ patch_series = ["arch:patches/xnu/series", "device:patches/xnu/soc-series", "os:
 
 [kernel.prelink]
 # iOS 27.2.1 (24B156): the OS profile pins the iPhone18,2/V54AP prelink roots and AMFI
-# early_security_init; the 24B156 map in XnuPrelink is strict (no --allow-missing).
+# early_security_init. The 24B156 map still leaves 668 kext-facing references unresolved
+# for this minimal annibale kernel, so the bring-up image keeps --allow-missing.
+extra_args = ["--fileset-reference", "build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf", "--fileset-no-reference-order", "--allow-missing"]
 
 [device_tree]
 source = "device:dts/annibale.dts"
