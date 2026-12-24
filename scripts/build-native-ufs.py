@@ -59,18 +59,34 @@ result = subprocess.run(command, cwd=record['directory'], stdout=subprocess.PIPE
 if result.returncode:
     raise SystemExit(result.stdout[-5000:])
 
-# Provide the public IOBlockStorageDevice base class from IOStorageFamily source so the
-# block driver's C++ vtable/metaclass references resolve inside the kernel.
-block_obj = out / 'IOBlockStorageDevice.o'
-block_command = list(command)
-block_command = [str(ROOT / 'refer/IOStorageFamily/IOBlockStorageDevice.cpp') if x == str(source) else str(block_obj) if x == str(obj) else x for x in block_command]
-block_command += ['-I', str(ROOT / 'refer/IOStorageFamily'), '-Wno-error']
-block_result = subprocess.run(block_command, cwd=record['directory'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-(out / 'compile-IOBlockStorageDevice.log').write_text(block_result.stdout)
-if block_result.returncode:
-    raise SystemExit(block_result.stdout[-5000:])
-
+# The original com.apple.iokit.IOStorageFamily kext owns IOBlockStorageDevice at the
+# prelinked addresses below (24B156 kernelcache). Bind the small set of C++ symbols
+# NativeUfs imports to the original kext instead of compiling a second class copy.
+data_bindings = {
+    '__ZTV20IOBlockStorageDevice': 0xfffffe000838d518,
+    '__ZN20IOBlockStorageDevice10gMetaClassE': 0xfffffe000b9f5c20,
+}
+function_bindings = {
+    '__ZN20IOBlockStorageDeviceC2EPK11OSMetaClass': 0xfffffe000a35766c,
+    '__ZN20IOBlockStorageDevice4initEP12OSDictionary': 0xfffffe000a35773c,
+    '__ZNK20IOBlockStorageDevice11getPropertyEPK8OSSymbol': 0xfffffe000a3577d0,
+    '__ZN20IOBlockStorageDevice13setPropertiesEP8OSObject': 0xfffffe000a3578cc,
+    '__ZN20IOBlockStorageDevice11requestIdleEv': 0xfffffe000a357a3c,
+    '__ZN20IOBlockStorageDevice7doUnmapEP26IOBlockStorageDeviceExtentjj': 0xfffffe000a357a4c,
+    '__ZN20IOBlockStorageDevice13doSetPriorityEP26IOBlockStorageDeviceExtentjh': 0xfffffe000a357a5c,
+    '__ZN20IOBlockStorageDevice20doGetProvisionStatusEyyPjP35IOBlockStorageProvisionDeviceExtenty': 0xfffffe000a357ab0,
+}
+asm = ['.text', '.p2align 2', '.globl __ZN20IOBlockStorageDeviceD2Ev', '__ZN20IOBlockStorageDeviceD2Ev:', '    b __ZN9IOServiceD2Ev']
+for name, value in sorted(function_bindings.items()):
+    asm += ['.p2align 2', f'.globl {name}', f'{name}:', f'    movz x16, #{value & 0xffff}', f'    movk x16, #{(value >> 16) & 0xffff}, lsl #16',
+            f'    movk x16, #{(value >> 32) & 0xffff}, lsl #32', f'    movk x16, #{(value >> 48) & 0xffff}, lsl #48', '    br x16']
+for name, value in sorted(data_bindings.items()):
+    asm += [f'.globl {name}', f'.set {name}, {value:#x}']
+assembly = out / 'original-bindings.S'
+assembly.write_text('\n'.join(asm) + '\n')
+obj_bindings = out / 'original-bindings.o'
+subprocess.run(['/opt/unixnu-linux/llvm/bin/clang', '-target', 'arm64e-apple-ios17.0', '-c', str(assembly), '-o', str(obj_bindings)], check=True)
 archive = out / 'libShengUfs.a'
 archive.unlink(missing_ok=True)
-subprocess.run(['/usr/bin/llvm-ar', 'rcs', str(archive), str(obj), str(block_obj)], check=True)
+subprocess.run(['/usr/bin/llvm-ar', 'rcs', str(archive), str(obj), str(obj_bindings)], check=True)
 print(f'NativeUfs: {TRIPLE} object and archive built at {archive}')
