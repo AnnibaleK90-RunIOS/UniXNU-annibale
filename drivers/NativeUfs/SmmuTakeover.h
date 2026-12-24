@@ -66,7 +66,8 @@ static UfsSmmuPlan planUfsSmmuBank(uint16_t stream, uint64_t dma, uint64_t bytes
       bool usable = ourBank;
 #if defined(NATIVE_UFS_SM8750) && NATIVE_UFS_SM8750
       // PKX110 firmware leaves SID 0x60 on bank 0; redirect only its exact entry.
-      usable = usable || (stream == 0x60 && s2cr == 0);
+      // K90 firmware leaves SID 0x60 on bank 1 (S2CR=1); PKX110 leaves it on bank 0.
+      usable = usable || (stream == 0x60 && s2cr <= 0xffU);
 #endif
       if (matches > 1 || mask || !usable) {
         p.slot = i; p.smr = smr; p.s2cr = s2cr;
