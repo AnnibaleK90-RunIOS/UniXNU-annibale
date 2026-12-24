@@ -13,4 +13,4 @@ CONFIG_XNU_ARMCPU=y
 CONFIG_XNU_KERNEL_CHAINED_FIXUPS=y
 # CONFIG_XNU_NATIVE_LEGACY_DISPLAY is not set  # no display component selected yet
 # CONFIG_XNU_NATIVE_ADRENO is not set  # Adreno 830 component not selected yet
-# CONFIG_XNU_NATIVE_UFS is not set
+CONFIG_XNU_NATIVE_UFS=y
