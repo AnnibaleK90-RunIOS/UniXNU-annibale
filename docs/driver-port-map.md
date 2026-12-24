@@ -7,7 +7,7 @@
 K90 的驱动移植不需要从零写，但也不适合把 HackiOS 的内核驱动整块搬进 UniXNU。
 
 1. **首选骨架是 UniXNU 的 SM8750 组件**：`UniXNU-sm8750-common` 提供 SoC 级资源、GCC/UFS、SMMU、RPMh、GPUCC/GMU 等代码；`IssacL04/UniXNU-Pagani-Drivers` 提供 SM8750 的 UniXNU 原生驱动（NativeUfs、NativeMobileDisplay、PaganiPanel、PaganiInput、Adreno830、PaganiAdsp、PaganiAudio、PaganiBattery、PaganiUsb、PaganiWifi、PaganiBt、PaganiSensors、PaganiCamera、PaganiHaptics 等）。这些组件已经按 UniXNU 的组件模型、XNU 补丁、ADT/设备树和预链接方式组织，比 HackiOS 的整内核驱动容易接。
-2. **HackiOS 的 K90 代码是“硬件事实与协议参考”**：它的 `xnu-12377.121.6` 与我们的 iPadOS 27 内核同源，K90 的寄存器、时钟、电源轨、GPIO、固件路径、协议状态机都在 `hackios-xnu-kernel` 里验证过，可直接抄数值和流程；但它的驱动是以编译进内核 + sysctl/devfs + 自定义 IOKit 服务的形态写的，和 UniXNU 的组件/kext/kit 架构不兼容。
+2. **HackiOS 的 K90 代码是“硬件事实与协议参考”**：它的 `xnu-12377.121.6` 与我们的 iOS 27.2.1 内核同源，K90 的寄存器、时钟、电源轨、GPIO、固件路径、协议状态机都在 `hackios-xnu-kernel` 里验证过，可直接抄数值和流程；但它的驱动是以编译进内核 + sysctl/devfs + 自定义 IOKit 服务的形态写的，和 UniXNU 的组件/kext/kit 架构不兼容。
 3. **先把“能进内核、能显示、能触摸、能挂根卷、能用 USB”这条最小链打通**，再上 GPU、Wi-Fi/BT、音频、基带、相机。GPU 和基带是最大的两块，前者直接影响桌面性能，后者工作量最大且可以独立推进。
 
 ## 参考基线
@@ -21,7 +21,7 @@ K90 的驱动移植不需要从零写，但也不适合把 HackiOS 的内核驱�
 | OnePlus 13T 新版参考 | `Shad0w23333/UniXNU-OnePlus13T` | SM8750 的 Adreno830、电池、相机、传感器等较新移植 |
 | 本设备仓 | `/home/icecat/UniXNU-annibale` | 板配置、DTS、板级 patch、打包 |
 
-注意：Pagani 的驱动栈主要按 iPadOS 17.7.11 (21H461) 验证，K90 用的是 `ipados-27.0.1-24A446`（arm64e）。驱动逻辑大多可复用，但涉及 IOKit 类布局、HID/display 虚表、预链接 ABI 的部分要在 27 上复核，参考 HackiOS 的 `ios26-27-kernel-abi` 分析。
+注意：Pagani 的驱动栈主要按 iPadOS 17.7.11 (21H461) 验证，K90 目标是 `ios-27.2.1-24B156`（iPhone18,2 / V54AP，arm64e）。驱动逻辑大多可复用，但涉及 IOKit 类布局、HID/display 虚表、预链接 ABI 的部分要在 27 上复核，参考 HackiOS 的 `ios26-27-kernel-abi` 分析。
 
 ## 子系统对照
 
@@ -63,7 +63,7 @@ K90 的驱动移植不需要从零写，但也不适合把 HackiOS 的内核驱�
 
 ## 风险提示
 
-- Pagani 的驱动按 iPadOS 17.7.11 验证，K90 是 iPadOS 27.0.1 (arm64e)。直接把 17 的 IOKit 子类/虚表/预链接结构拿过来可能遇到类布局和 ABI 问题；HackiOS 的 `docs/analysis/2026-10-26-ios26-27-kernel-abi.md` 和 `native-security-init`、`arm64e-threaded-starts` 等补丁要作为 27 适配参考。
+- Pagani 的驱动按 iPadOS 17.7.11 验证，K90 是 iOS 27.2.1 24B156 (arm64e)。直接把 17 的 IOKit 子类/虚表/预链接结构拿过来可能遇到类布局和 ABI 问题；HackiOS 的 `docs/analysis/2026-10-26-ios26-27-kernel-abi.md` 和 `native-security-init`、`arm64e-threaded-starts` 等补丁要作为 27 适配参考。
 - Pagani 的 Wi‑Fi/BT（`peach`/WCN7880，BT 走 QUP2 SE6）、电池（NFG8011B）、触摸（S3910）、面板（AA594_P_7）都是 OnePlus 13T 的硬件，不能按同 SoC 直接照抄；每个都要按 K90 的硬件表替换。
 - K90 的 UEFI 已经初始化了显示面板并把 framebuffer 交给内核；在 K90 自己的 MDP/DSI 驱动没接管前，不要让 `NativeMobileDisplay` 重新初始化面板，否则可能把已亮的屏关掉。先用 `GopFramebuffer` 验证 CPU 通路，再让 `NativeMobileDisplay` 接管。
 - 当前 annibale `board.toml` 没有 GPU、网络、音频、基带、相机、传感器等组件；这些改动一旦加入，会改变预链接根集合和 stub 策略，需要同步重跑预链接回归并更新 `policies/bringup-prelink-policy.json`。

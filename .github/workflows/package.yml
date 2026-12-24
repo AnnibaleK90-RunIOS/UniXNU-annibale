@@ -1,7 +1,7 @@
 name: package
 
 # The example's copy of the packaging workflow (docs/porting/packaging.md).
-# TODO: only the ipados-27.0.1-24A446 profile has a defconfig today; uefi-annibale and firmware extraction are not ready yet.
+# Default 27 target is iOS 27.2.1 (24B156, iPhone18,2) with the annibale 4K defconfig; uefi-annibale and firmware extraction are not fully wired yet.
 # Works zero-config on forks: uses public default platform seed 00000001 (pair with aks-data-identity=2 so each
 # device generates a unique AKS identity on first boot) and default account unixnu/password when secrets are unset.
 # Run this workflow in a fork of the device repository.
@@ -15,10 +15,10 @@ on:
         options: ["27", "macos", "26", "17"]
         default: "27"
       page_size:
-        description: "CPU page size (16k/4k hybrid default for 27/macos; 4k optional or required for 26/17)"
+        description: "CPU page size (annibale/iOS 27 uses 4k; 16k hybrid is only for the legacy iPadOS/macOS paths)"
         type: choice
         options: ["16k", "4k"]
-        default: "16k"
+        default: "4k"
       gpu_backend:
         description: "Metal GPU backend (native: NativeMetal mainline; m2v: deprecated AdrenoMetal fallback)"
         type: choice
@@ -29,7 +29,7 @@ on:
         type: string
         default: ""
       init_data:
-        description: "Create a NEW installation seed if no saved seed exists (iPadOS 27 / macOS 27)"
+        description: "Create a NEW installation seed if no saved seed exists (iOS 27 / macOS 27)"
         type: boolean
         default: true
       data_size_gib:
@@ -94,8 +94,9 @@ jobs:
               USES_SEED="true"
               ;;
             27)
-              OS_DIR="ipados-27.0.1-24A446"
-              CFG_DIR=$([ "$EFFECTIVE_PAGE" = "4k" ] && echo "annibale_4k" || echo "annibale")
+              OS_DIR="ios-27.2.1-24B156"
+              CFG_DIR="annibale"
+              EFFECTIVE_PAGE="4k"
               USES_SEED="true"
               ;;
             26)

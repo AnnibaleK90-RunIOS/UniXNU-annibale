@@ -4,8 +4,8 @@ schema_version = 2
 name = "annibale"
 soc = "SM8750"
 soc_source = "sm8750"
-os_profile = "ipados-27.0.1-24A446"
-description = "REDMI K90 (annibale, SM8750, Adreno 830) UniXNU bring-up; repository scaffold, not bootable yet"
+os_profile = "ios-27.2.1-24B156"
+description = "REDMI K90 (annibale, SM8750, Adreno 830) UniXNU bring-up targeting iOS 27.2.1 (24B156); repository scaffold, not bootable yet"
 kit = "annibale"
 
 [arch]
@@ -38,12 +38,12 @@ archives = [
   "build-libpthread-kernel.py",
   "device:scripts/build-fileset-reference-linux.py",
 ]
-config_fragments = ["arch:configs/common.config", "soc:configs/sm8750.config", "os:configs/ipados.config"]
+config_fragments = ["arch:configs/common.config", "soc:configs/sm8750.config", "os:configs/ios.config"]
 patch_series = ["arch:patches/xnu/series", "device:patches/xnu/soc-series", "os:patches/xnu/series", "device:patches/xnu/series"]
 
 [kernel.prelink]
-# Experimental minimal-board baseline: records the known unresolved closure and stubs.
-regression_policy = "device:policies/bringup-prelink-policy.json"
+# iOS 27.2.1 (24B156): the OS profile pins the iPhone18,2/V54AP prelink roots and AMFI
+# early_security_init; the 24B156 map in XnuPrelink is strict (no --allow-missing).
 
 [device_tree]
 source = "device:dts/annibale.dts"
@@ -84,16 +84,15 @@ shutdown = false
 enabled = false
 tool = "scripts/build-boot-runtime.py"
 target = "ios27"
-build = "24A446"
+build = "24B156"
 # Mainline GPU backend is NativeMetal; --gpu-backend m2v is the deprecated fallback only.
 gpu_backend = "native"
 data_gib = 64
 trust_components = ["StaticTrustCache", "Cryptex1,SystemTrustCache", "Cryptex1,AppTrustCache"]
 
 [payload.adt]
-# The default profile is iPadOS 27 (iPad17,3). Replace with the iPhone identity once a
-# dedicated iOS 27 profile exists for K90.
-chip_id = "8142"
+# iOS 27.2.1 24B156, iPhone18,2 (V54AP) BuildIdentity.
+chip_id = "0x8150"
 unique_chip_id = "required"
 # 12 GiB DarwinBoot window: 13 GiB failed AllocateWindow because the 32 MiB
 # kernel-base alignment offset pushes the window past the 13 GiB free run.
@@ -111,4 +110,4 @@ ramdisk_compression = "uefi-chunks"
 unixnu = "../UniXNU"
 
 [package.defconfig]
-"ipados-27.0.1-24A446" = "annibale_defconfig"
+"ios-27.2.1-24B156" = "annibale_defconfig"
