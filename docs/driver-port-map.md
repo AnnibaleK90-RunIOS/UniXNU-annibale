@@ -57,7 +57,7 @@ K90 的驱动移植不需要从零写，但也不适合把 HackiOS 的内核驱�
 ## 当前就可以做的离线准备
 
 - 把 K90 的 DTS 与 `sm8750.dtsi` / Pagani DTS 对照，先补齐 `ufs@1d84000`、`mdss_mdp@ae00000`、DSI/panel、`apps_smmu@15000000`、`gpu_smmu@3da0000`、`rpmh`/`cmd-db`、`smem@81d00000`、`pcie@1c00000`、`usb` 节点的最小属性（节点先保持 disabled，等对应组件选中再开）。
-- 在设备仓或 fork 的驱动器库中建立 `AnnibaleDrivers`：拷贝 Pagani 的 `NativeUfs`、`NativeMobileDisplay`、`NativeMobileDisplay` 依赖的 `Adreno830`/`PaganiPanel`/`PaganiInput` 骨架，替换板级参数文件；先保证能编译、能通过组件契约，再上机。
+- 在设备仓或 fork 的驱动器库中建立 `AnnibaleDrivers`：拷贝 Pagani 的 `NativeUfs`、`NativeMobileDisplay`、`Adreno830`、`PaganiPanel`、`PaganiInput` 骨架，替换板级参数文件；先保证能编译、能通过组件契约，再上机。
 - 为 `GopFramebuffer` 准备 K90 的 GOP 参数（fb 0xfc800000，1156×2510，stride 4624，32bpp），并确认 `splash_region` 映射与 DarwinBoot 的 `VideoBase` 一致。
 - 把 HackiOS 的 `annibale_goodix.c`、`annibale_battery.c`、`annibale_ufshc.c`、`annibale_adreno8/*` 中的 K90 常量提取成一张“板级事实表”（寄存器基址、中断号、GPIO、RPMh 资源、SMMU SID、固件分区），供组件替换时逐项对照，减少直接搬代码产生的隐性依赖。
 
