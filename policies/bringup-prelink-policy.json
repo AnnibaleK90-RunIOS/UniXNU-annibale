@@ -572,7 +572,9 @@
       "0xfffffe000b550270": 1,
       "0xfffffe000b55a530": 1,
       "0xfffffe000b55be5c": 1,
-      "0xfffffe000b5ac7d0": 1
+      "0xfffffe000b5ac7d0": 1,
+      "0xfffffe000b3d506c": 1,
+      "0xfffffe000b4dd934": 1
     },
     "com.apple.driver.AppleARMWatchdogTimer": {
       "0xfffffe000acf438c": 1,
@@ -942,7 +944,8 @@
       "0xfffffe000b4ff0f0": 1,
       "0xfffffe000b51f5c0": 1,
       "0xfffffe000b55be5c": 1,
-      "0xfffffe000b5ac7d0": 1
+      "0xfffffe000b5ac7d0": 1,
+      "0xfffffe000b48c260": 1
     },
     "com.apple.driver.IODARTFamily": {
       "0xfffffe000acf450c": 1,
@@ -1269,7 +1272,13 @@
       "0xfffffe000b54c0bc": 1,
       "0xfffffe000b56f8f0": 1,
       "0xfffffe000b571dc8": 1,
-      "0xfffffe000b5ab7a0": 1
+      "0xfffffe000b5ab7a0": 1,
+      "0xfffffe000af1f698": 1,
+      "0xfffffe000af2176c": 1,
+      "0xfffffe000af2e308": 1,
+      "0xfffffe000af56aec": 1,
+      "0xfffffe000b2ffc28": 1,
+      "0xfffffe000b3d1700": 1
     },
     "com.apple.iokit.CoreAnalyticsFamily": {
       "0xfffffe000ad43318": 1,
@@ -1492,7 +1501,8 @@
       "0xfffffe000b4e6764": 1,
       "0xfffffe000b4e7140": 1,
       "0xfffffe000b55be5c": 1,
-      "0xfffffe000b5ac7d0": 1
+      "0xfffffe000b5ac7d0": 1,
+      "0xfffffe000b48c260": 1
     },
     "com.apple.iokit.IOAudio2Family": {
       "0xfffffe000b2190d0": 1,
@@ -1520,7 +1530,9 @@
       "0xfffffe000b4f8404": 1,
       "0xfffffe000b4f8af8": 1,
       "0xfffffe000b4f9dcc": 1,
-      "0xfffffe000b4f9e80": 1
+      "0xfffffe000b4f9e80": 1,
+      "0xfffffe000b3d506c": 1,
+      "0xfffffe000b3d50bc": 1
     },
     "com.apple.iokit.IOCECFamily": {
       "0xfffffe000b3d2e7c": 1,
@@ -2059,7 +2071,10 @@
       "0xfffffe000b4c04bc": 1,
       "0xfffffe000b525170": 1,
       "0xfffffe000b525268": 1,
-      "0xfffffe000b52567c": 1
+      "0xfffffe000b52567c": 1,
+      "0xfffffe000b3d1700": 1,
+      "0xfffffe000b3d1c10": 1,
+      "0xfffffe000b3d1d58": 1
     },
     "com.apple.iokit.IOSurface": {
       "0xfffffe000acf438c": 1,
