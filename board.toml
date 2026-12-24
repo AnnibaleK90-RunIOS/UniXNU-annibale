@@ -79,7 +79,7 @@ loader = "firmware"
 title = "UniXNU · annibale"
 # 4 KiB CPU pages + native-4k-block-split.patch need the contiguous-hint path
 # disabled, or arm_vm_prot_finalize() asserts at arm_vm_init.c:1109.
-kernel_args = ["-v", "use_contiguous_hint=0", "iokit_iomd_setownership_enabled=0", "native-ufs-root=1", "native-ufs-allow-unverified=1", "native-ufs-diagnostics=1"]
+kernel_args = ["-v", "use_contiguous_hint=0", "iokit_iomd_setownership_enabled=0", "native-ufs-root=1", "native-ufs-allow-unverified=1", "native-ufs-diagnostics=1", "native-ufs-root-uuid=2913A3C9-CACD-44DB-A47E-90F19C3610A5"]
 panic_screen = true
 timeout = 5
 shutdown = false

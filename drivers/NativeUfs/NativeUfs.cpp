@@ -1635,6 +1635,12 @@ static void publishThread (void *, wait_result_t)
     bool wait (unsigned index) {
       NativeUfsBlock *device = gPendingDevice[index];
       const char *uuid = gPendingUuid[index];
+      char requested[37];
+      // Unverified bring-up leaves the signed UUID empty; the board's root volume UUID
+      // still gives the publisher an exact volume-media gate before root matching starts.
+      if ((!uuid || !uuid[0]) && !strcmp (device->windowLabel (), "OS") &&
+          PE_parse_boot_argn ("native-ufs-root-uuid", requested, sizeof (requested)))
+        uuid = requested;
       gRootDiagnostic.stage = "media publication";
       gRootDiagnostic.publicationPhase = static_cast<unsigned> (UfsRootPhase::Media);
       gRootDiagnostic.publicationWindow = index;
