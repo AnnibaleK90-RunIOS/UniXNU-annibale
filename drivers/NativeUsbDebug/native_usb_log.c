@@ -12,12 +12,16 @@
 #include "native_usb_log.h"
 #include <machine/atomic.h>
 #include <sys/types.h>
+#include <vm/pmap.h>
+
+extern vm_offset_t ml_io_map(vm_offset_t, vm_size_t);
 
 #if 1
 #ifndef NATIVE_USB_LOG_BYTES
 #define NATIVE_USB_LOG_BYTES (128U * 1024U)
 #endif
 static char log_bytes[NATIVE_USB_LOG_BYTES];
+static void native_crashlog_append_raw(const char *data, unsigned size);
 static uint64_t total;
 static uint32_t _Atomic writer;
 static uint64_t _Atomic dropped;
@@ -38,6 +42,7 @@ void native_usb_log_append(const char *data, int size)
         ++total;
     }
     os_atomic_store(&published, total, release);
+    native_crashlog_append_raw(data, (unsigned)size);
     os_atomic_store(&writer, 0, release);
 }
 
@@ -76,3 +81,112 @@ uint64_t native_usb_log_overwritten(void)
     return count > NATIVE_USB_LOG_BYTES ? count - NATIVE_USB_LOG_BYTES : 0;
 }
 #endif
+
+/* Fixed DRAM crash ring inside the tail of the boot splash region (unused by the
+ * visible framebuffer). UEFI reads the same physical address on the next boot. */
+#define CRASH_PA     0xFF000000ULL
+#define CRASH_SIZE   0x40000U
+#define CRASH_MAGIC  0x554E5843U  /* "UNXC" */
+#define CRASH_HDR    64U
+typedef struct {
+    volatile uint32_t magic;
+    volatile uint32_t version;
+    volatile uint32_t flags;
+    volatile uint32_t write_pos;
+    volatile uint64_t total;
+    volatile uint64_t panic_caller;
+    volatile uint64_t reserved;
+} crash_hdr_t;
+static crash_hdr_t *gCrash;
+static volatile uint32_t *gSpmiCore, *gSpmiObsrv, *gSpmiWrite;
+static uint32_t _Atomic gCrashLock;
+
+void native_crashlog_init(void)
+{
+    vm_offset_t va = ml_io_map(CRASH_PA, CRASH_SIZE);
+    if (!va) return;
+    gCrash = (crash_hdr_t *)va;
+    gCrash->version = 1;
+    gCrash->flags = 0;
+    gCrash->write_pos = 0;
+    gCrash->total = 0;
+    gCrash->panic_caller = 0;
+    gCrash->magic = CRASH_MAGIC;
+    gSpmiCore = (volatile uint32_t *)ml_io_map(0x0c400000ULL, 0x1000);
+    gSpmiObsrv = (volatile uint32_t *)ml_io_map(0x0c440000ULL, 0x8000);
+    gSpmiWrite = (volatile uint32_t *)ml_io_map(0x0c500000ULL, 0x400000);
+}
+
+static void native_crashlog_append_raw(const char *data, unsigned size)
+{
+    if (!gCrash || !data || !size) return;
+    if (os_atomic_cmpxchg(&gCrashLock, 0, 1, acquire) == 0) return;
+    uint64_t total = gCrash->total;
+    unsigned cap = CRASH_SIZE - CRASH_HDR;
+    unsigned pos = (unsigned)(total % cap);
+    for (unsigned i = 0; i < size; i++) {
+        unsigned p = pos + i;
+        if (p >= cap) p -= cap;
+        ((volatile char *)(gCrash) + CRASH_HDR)[p] = data[i];
+    }
+    total += size;
+    gCrash->write_pos = (uint32_t)(total % cap);
+    gCrash->total = total;
+    os_atomic_store(&gCrashLock, 0, release);
+}
+
+void native_crashlog_mark_panic(unsigned long caller)
+{
+    if (!gCrash) return;
+    static const char mark[] = "\n=== UNIXNU KERNEL PANIC ===\n";
+    native_crashlog_append_raw(mark, sizeof(mark) - 1);
+    gCrash->panic_caller = caller;
+    gCrash->flags |= 1u;
+}
+
+static int spmi_read_reg(unsigned ch, unsigned reg, unsigned char *out)
+{
+    if (!gSpmiObsrv) return 0;
+    volatile uint32_t *base = gSpmiObsrv + (ch * 0x20) / 4;
+    base[0] = (13u << 27) | ((reg & 0xffu) << 4);
+    uint32_t status = 0;
+    for (int i = 0; i < 4000; i++) { status = base[2]; if (status & 1u) break; }
+    if (!(status & 1u) || (status & 0x0eu)) return 0;
+    out[0] = (unsigned char)(base[6] & 0xffu);
+    return 1;
+}
+
+static int write_fastboot_reason(void)
+{
+    if (!gSpmiCore || !gSpmiObsrv || !gSpmiWrite) return 0;
+    if (gSpmiCore[0] < 0x70000000u) return 0;
+    uint32_t channels = gSpmiCore[1] & 0x7ffu;
+    if (!channels || channels > 1024) channels = 1024;
+    for (uint32_t n = 0; n < channels; n++) {
+        uint32_t map = gSpmiCore[(0x2000/4) + n];
+        if (((map >> 8) & 0xfffu) != 0x071u) continue;
+        if ((gSpmiCore[(0x2d000/4) + n] & 7u) != 0) continue;
+        unsigned char orig = 0, rb = 0;
+        if (!spmi_read_reg(n, 0x48, &orig)) return 0;
+        volatile uint32_t *wb = gSpmiWrite + (0x1000/4) * n;
+        wb[4] = (uint32_t)((orig & 1u) | 4u);
+        wb[0] = 0x48u << 4;
+        uint32_t status = 0;
+        for (int i = 0; i < 4000; i++) { status = wb[2]; if (status & 1u) break; }
+        if (!(status & 1u) || (status & 0x0eu)) return 0;
+        return spmi_read_reg(n, 0x48, &rb) && rb == (unsigned char)((orig & 1u) | 4u);
+    }
+    return 0;
+}
+
+void native_crashlog_panic_reset(void)
+{
+    static const char end[] = "\n=== UNIXNU PANIC END ===\n";
+    native_crashlog_append_raw(end, sizeof(end) - 1);
+    if (gCrash) gCrash->flags |= 2u;
+    write_fastboot_reason();
+    register uint64_t x0 __asm__("x0") = 0x84000009ULL;
+    __asm__ volatile ("smc #0" : "+r"(x0)
+                      : : "x1","x2","x3","x4","x5","x6","x7","x8","x9","x10","x11","x12","x13","x14","x15","x16","x17","memory");
+    for (;;) { __asm__ volatile ("wfi"); }
+}
