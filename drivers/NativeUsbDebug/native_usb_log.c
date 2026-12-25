@@ -101,24 +101,33 @@ static crash_hdr_t *gCrash;
 static volatile uint32_t *gSpmiCore, *gSpmiObsrv, *gSpmiWrite;
 static uint32_t _Atomic gCrashLock;
 
-void native_crashlog_init(void)
+static void native_crashlog_ensure(void)
 {
+    if (gCrash) return;
     vm_offset_t va = ml_io_map(CRASH_PA, CRASH_SIZE);
     if (!va) return;
     gCrash = (crash_hdr_t *)va;
-    gCrash->version = 1;
-    gCrash->flags = 0;
-    gCrash->write_pos = 0;
-    gCrash->total = 0;
-    gCrash->panic_caller = 0;
-    gCrash->magic = CRASH_MAGIC;
+    if (gCrash->magic != CRASH_MAGIC) {
+        gCrash->version = 1;
+        gCrash->flags = 0;
+        gCrash->write_pos = 0;
+        gCrash->total = 0;
+        gCrash->panic_caller = 0;
+        gCrash->magic = CRASH_MAGIC;
+    }
     gSpmiCore = (volatile uint32_t *)ml_io_map(0x0c400000ULL, 0x1000);
     gSpmiObsrv = (volatile uint32_t *)ml_io_map(0x0c440000ULL, 0x8000);
     gSpmiWrite = (volatile uint32_t *)ml_io_map(0x0c500000ULL, 0x400000);
 }
 
+void native_crashlog_init(void)
+{
+    native_crashlog_ensure();
+}
+
 static void native_crashlog_append_raw(const char *data, unsigned size)
 {
+    native_crashlog_ensure();
     if (!gCrash || !data || !size) return;
     if (os_atomic_cmpxchg(&gCrashLock, 0, 1, acquire) == 0) return;
     uint64_t total = gCrash->total;
@@ -137,6 +146,7 @@ static void native_crashlog_append_raw(const char *data, unsigned size)
 
 void native_crashlog_mark_panic(unsigned long caller)
 {
+    native_crashlog_ensure();
     if (!gCrash) return;
     static const char mark[] = "\n=== UNIXNU KERNEL PANIC ===\n";
     native_crashlog_append_raw(mark, sizeof(mark) - 1);
@@ -181,6 +191,7 @@ static int write_fastboot_reason(void)
 
 void native_crashlog_panic_reset(void)
 {
+    native_crashlog_ensure();
     static const char end[] = "\n=== UNIXNU PANIC END ===\n";
     native_crashlog_append_raw(end, sizeof(end) - 1);
     if (gCrash) gCrash->flags |= 2u;
