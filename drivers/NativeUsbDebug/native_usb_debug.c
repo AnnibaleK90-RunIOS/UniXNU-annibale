@@ -1347,15 +1347,13 @@ void native_usb_debug_start(void)
     printf("NativeUsbDebug: GCC power=%08x PHY common=%08x EUD=%08x\n", power, read_reg(phy, 0x54),
            read_reg(eud, 0));
     if (!(power & (1U << 31))) {
-        printf("NativeUsbDebug: firmware USB power unavailable\n");
-        return;
+        printf("NativeUsbDebug: firmware USB power state not set (continuing)\n");
     }
     for (unsigned i = 0; i < sizeof(gates) / sizeof(gates[0]); ++i) {
         uint32_t gate = read_reg(gcc, gates[i]);
         printf("NativeUsbDebug: GCC +%x=%08x\n", gates[i], gate);
         if (gate & (1U << 31)) {
-            printf("NativeUsbDebug: firmware USB clock halted\n");
-            return;
+            printf("NativeUsbDebug: GCC +%x gate reports halted (continuing)\n", gates[i]);
         }
     }
     u.regs = ml_io_map(board.core, board.core_size);

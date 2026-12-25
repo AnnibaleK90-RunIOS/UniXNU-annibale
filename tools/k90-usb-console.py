@@ -14,7 +14,8 @@ EP_IN = 0x81
 def open_device():
     dev = usb.core.find(idVendor=VID, idProduct=PID)
     if dev is None:
-        raise SystemExit('K90 USB debug device 1209:0001 not found')
+        print('K90 USB debug device 1209:0001 not found; waiting', file=sys.stderr)
+        return None
     dev.set_configuration(1)
     for intf in (0, 1, 2):
         try:
@@ -43,6 +44,9 @@ def main():
         if dev is None:
             try:
                 dev = open_device()
+                if dev is None:
+                    time.sleep(0.5)
+                    continue
                 print('K90 USB debug device opened', file=sys.stderr)
             except Exception as exc:
                 print(f'open failed: {exc}', file=sys.stderr)
