@@ -552,6 +552,97 @@ static void handle_setup(void)
     else
         stall();
 }
+
+/* ---- reboot into the Android/LK fastboot -------------------------------------- */
+/* Qualcomm reads the bootloader reboot reason from PMK8550 SPMI SDAM offset 0x48:
+ * bit 0 is preserved and reason 2 (bootloader) lives in bits 1..7.  The touch
+ * controller's SPMI arbiter is at 0x0c400000 (v7); we only implement the byte
+ * read/write used by qcom-reboot-reason.c. */
+#define RB_ARB_CORE   0x0c400000UL
+#define RB_ARB_CNFG   0x0c42d000UL
+#define RB_ARB_CHNLS  0x0c500000UL
+#define RB_ARB_OBSRVR 0x0c440000UL
+static int rb_spmi_read(vm_offset_t obsrvr, unsigned ch, uint8_t reg, uint8_t *out)
+{
+    vm_offset_t c = obsrvr + 0x20UL * ch;
+    wr(c + 0x00, (13u << 27) | (((uint32_t)(reg & 0xff)) << 4) | 0u);
+    for (volatile unsigned i = 0; i < 2000000u; ++i) {
+        uint32_t st = rd(c + 0x08);
+        if (st & 1u) {
+            if (st & 6u) return -1;
+            *out = (uint8_t)(rd(c + 0x18) & 0xffu);
+            return 0;
+        }
+    }
+    return -1;
+}
+static int rb_spmi_write(vm_offset_t chnls, unsigned ch, uint8_t reg, uint8_t value)
+{
+    vm_offset_t c = chnls + 0x1000UL * ch;
+    wr(c + 0x10, value);
+    wr(c + 0x00, (((uint32_t)(reg & 0xff)) << 4) | 0u);
+    for (volatile unsigned i = 0; i < 2000000u; ++i) {
+        uint32_t st = rd(c + 0x08);
+        if (st & 1u) return (st & 6u) ? -1 : 0;
+    }
+    return -1;
+}
+static void rb_psci_reset(void)
+{
+    register uint64_t x0 __asm__("x0") = 0x84000009ULL; /* PSCI SYSTEM_RESET */
+    __asm__ volatile("smc #0" : "+r"(x0) :: "x1","x2","x3","x4","x5","x6","x7","memory");
+    x0 = 0x84000009ULL;
+    __asm__ volatile("hvc #0" : "+r"(x0) :: "x1","x2","x3","x4","x5","x6","x7","memory");
+}
+static void annibale_reboot_to_fastboot(void)
+{
+    vm_offset_t core = ml_io_map(RB_ARB_CORE, 0x3000);
+    vm_offset_t cnfg = ml_io_map(RB_ARB_CNFG, 0x4000);
+    vm_offset_t chnls = ml_io_map(RB_ARB_CHNLS, 0x10000);
+    vm_offset_t obsrvr = ml_io_map(RB_ARB_OBSRVR, 0x80000);
+    if (!core || !cnfg || !chnls || !obsrvr) {
+        printf("reboot-fastboot: arbiter mapping failed\n");
+        return;
+    }
+    uint32_t version = rd(core + 0x000);
+    uint32_t channels = rd(core + 0x004) & 0x7ffu;
+    if (version < 0x70000000u || !channels || channels > 0xff8u) {
+        printf("reboot-fastboot: unsupported arbiter version=%08x channels=%u\n", version, channels);
+        return;
+    }
+    int sdam = -1;
+    for (uint32_t n = 0; n < channels; ++n) {
+        uint32_t map = rd(core + 0x2000 + 4u * n);
+        if (!map) continue;
+        uint32_t ppid = (map >> 8) & 0xfffu;
+        if ((ppid & 0xffu) != 0x71u) continue; /* function 0x71: PMK8550 SDAM */
+        unsigned owner = rd(cnfg + 4u * n) & 7u;
+        if (sdam < 0 || (ppid == 0x071u && owner == 0u)) sdam = (int)n;
+        if (ppid == 0x071u && owner == 0u) break;
+    }
+    if (sdam < 0) {
+        printf("reboot-fastboot: no PMK8550 SDAM channel\n");
+        return;
+    }
+    uint8_t original = 0, back = 0;
+    if (rb_spmi_read(obsrvr, (unsigned)sdam, 0x48, &original)) {
+        printf("reboot-fastboot: SDAM read failed\n");
+        return;
+    }
+    uint8_t target = (uint8_t)((original & 1u) | (2u << 1));
+    if (rb_spmi_write(chnls, (unsigned)sdam, 0x48, target)) {
+        printf("reboot-fastboot: SDAM write failed\n");
+        return;
+    }
+    (void)rb_spmi_read(obsrvr, (unsigned)sdam, 0x48, &back);
+    printf("reboot-fastboot: SDAM channel=%d original=%02x target=%02x back=%02x\n",
+           sdam, original, target, back);
+    if (back != target) return;
+    printf("reboot-fastboot: resetting via PSCI\n");
+    for (volatile unsigned i = 0; i < 20000000u; ++i) { }
+    rb_psci_reset();
+}
+
 static void command_line(void)
 {
     u.command[u.command_n] = 0;
@@ -604,8 +695,12 @@ static void command_line(void)
         }
         u.cursor = 0;
         printf("T733 DEBUG: replay retained RAM log\n");
+    } else if (!strcmp(u.command, "reboot-fastboot")) {
+        printf("T733 DEBUG: reboot-fastboot requested\n");
+        annibale_reboot_to_fastboot();
+        printf("T733 DEBUG: reboot-fastboot did not reset\n");
     } else if (u.command_n) {
-        printf("T733 DEBUG: commands help status ping replay tasks [process-name] cpus ufs gpio dvfs display gpu network\n");
+        printf("T733 DEBUG: commands help status ping replay reboot-fastboot tasks [process-name] cpus ufs gpio dvfs display gpu network\n");
         printf("T733 DEBUG: GPU capture gpu-profile-start gpu-profile-stop gpu-profile\n");
     }
     u.command_n = 0;
