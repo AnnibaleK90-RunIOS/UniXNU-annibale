@@ -1515,6 +1515,8 @@ void native_usb_debug_start(void)
         return;
     }
     thread_deallocate(thread);
+    /* Give the host a moment to enumerate before bsd_init can reach a panic. */
+    IOSleep(2000);
     printf("NativeUsbDebug: running T733DBG001 DMA=%llx; waiting for host DTR\n", u.pa);
 }
 
