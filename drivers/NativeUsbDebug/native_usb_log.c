@@ -84,7 +84,7 @@ uint64_t native_usb_log_overwritten(void)
 
 /* Fixed DRAM crash ring inside the tail of the boot splash region (unused by the
  * visible framebuffer). UEFI reads the same physical address on the next boot. */
-#define CRASH_PA     0x180000000ULL
+#define CRASH_PA     0xA3500000ULL
 #define CRASH_SIZE   0x40000U
 #define CRASH_MAGIC  0x554E5843U  /* "UNXC" */
 #define CRASH_HDR    64U
