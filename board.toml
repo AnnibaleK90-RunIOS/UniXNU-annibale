@@ -37,6 +37,7 @@ archives = [
   "build-corecrypto-14.py --namespace",
   "build-libpthread-kernel.py",
   "device:scripts/build-native-ufs.py",
+  "device:scripts/build-native-usb-debug.py",
   "device:scripts/build-fileset-reference-linux.py",
 ]
 config_fragments = ["arch:configs/common.config", "soc:configs/sm8750.config", "os:configs/ios.config"]
@@ -79,7 +80,7 @@ loader = "firmware"
 title = "UniXNU · annibale"
 # 4 KiB CPU pages + native-4k-block-split.patch need the contiguous-hint path
 # disabled, or arm_vm_prot_finalize() asserts at arm_vm_init.c:1109.
-kernel_args = ["-v", "use_contiguous_hint=0", "iokit_iomd_setownership_enabled=0", "native-ufs-root=1", "native-ufs-allow-unverified=1", "native-ufs-diagnostics=1", "native-ufs-root-uuid=2913A3C9-CACD-44DB-A47E-90F19C3610A5"]
+kernel_args = ["-v", "use_contiguous_hint=0", "iokit_iomd_setownership_enabled=0", "native-ufs-root=1", "native-ufs-allow-unverified=1", "native-ufs-diagnostics=1", "native-ufs-root-uuid=2913A3C9-CACD-44DB-A47E-90F19C3610A5", "native-usb-debug=1"]
 panic_screen = true
 timeout = 5
 shutdown = false
@@ -124,3 +125,6 @@ unixnu = "../UniXNU"
 
 [package.defconfig]
 "ios-27.2.1-24B156" = "annibale_defconfig"
+
+[adt.chosen.bytes]
+native-usb-debug-config = "010000000000600a00e0000000886f0a00308e0800208e0800001000001000000000001500001000400000008000000003000000000000000000000000000000"

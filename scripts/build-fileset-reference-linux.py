@@ -9,6 +9,12 @@ import platform
 import subprocess
 import sys
 
+from pathlib import Path
+out = Path('build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf')
+if out.is_file() and not os.environ.get('UNIXNU_FORCE_FILESET_REFERENCE'):
+    print(f'fileset reference: reusing existing {out}')
+    raise SystemExit(0)
+
 args = [sys.executable, 'scripts/build-fileset-release-reference.py', '--tree', '.', *sys.argv[1:]]
 if platform.system() != 'Linux':
     raise SystemExit(subprocess.call(args))
