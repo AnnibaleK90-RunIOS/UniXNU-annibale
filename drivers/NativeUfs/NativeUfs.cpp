@@ -22,6 +22,10 @@ extern const uint8_t verified_root_key[];
 #include <libkern/c++/OSNumber.h>
 #include <libkern/c++/OSIterator.h>
 #include <IOKit/IOBSD.h>
+#include <IOKit/IODeviceTreeSupport.h>
+#include <IOKit/IORegistryEntry.h>
+#include <libkern/c++/OSUnserialize.h>
+#include <libkern/c++/OSDictionary.h>
 #include <kern/thread.h>
 #include <IOKit/IOLib.h>
 #include <IOKit/IOBufferMemoryDescriptor.h>
@@ -1648,7 +1652,7 @@ static void publishThread (void *, wait_result_t)
       // Diagnostic mode affects reporting only, never the dependency gate.
       // Keep the first media gate short so the diagnostic snapshot reaches the screen
       // before the kernel's 30s root wait expires.
-      unsigned limit = (!strcmp (device->windowLabel (), "OS") && uuid && uuid[0]) ? 120 : 300;
+      unsigned limit = 300;
       for (unsigned tick = 0; tick <= limit; ++tick) {
         ready = mediaWithUuidExists (uuid, device);
         if (ready || tick == limit) break;
