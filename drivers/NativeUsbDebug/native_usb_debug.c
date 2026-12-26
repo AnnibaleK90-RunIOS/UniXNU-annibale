@@ -1550,6 +1550,14 @@ void native_usb_debug_start(void)
     }
     thread_deallocate(thread);
     printf("NativeUsbDebug: running T733DBG001 DMA=%llx; waiting for host DTR\n", u.pa);
+    {
+        int reset_test = 0;
+        PE_parse_boot_argn("native-usb-debug-reset-test", &reset_test, sizeof(reset_test));
+        if (reset_test == 1) {
+            native_crashlog_record_panic("reset test: direct PSCI from kernel at bsd_init", 0);
+            native_crashlog_panic_reset();
+        }
+    }
 }
 
 
