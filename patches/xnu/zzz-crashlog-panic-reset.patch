@@ -34,7 +34,7 @@ index 48f9405..f51f959 100644
  	for (;;) {
  #if defined(__arm__) || defined(__arm64__)
  		/* On arm32, which doesn't have a WFE timeout, this may not return.  But that should be OK on this path. */
-@@ -2577,3 +2595,15 @@ debug_fatal_panic_begin(void)
+@@ -2577,3 +2595,29 @@ debug_fatal_panic_begin(void)
  	return true;
  }
  #endif /* __arm64__ */
@@ -42,11 +42,25 @@ index 48f9405..f51f959 100644
 +/*
 + * Target of original kext calls into kernel functions this kernel does not have (fileset emission
 + * redirects them here). The return address is the call site in the original component.
++ *
++ * For unattended crash capture, write the panic record and reset before entering the normal
++ * panic machinery. If the capture/reset service is unavailable, fall back to panic().
 + */
 +__attribute__((noinline, noreturn, used))
 +void
 +unixnu_fileset_unmapped(uint64_t arg0, uint64_t arg1)
 +{
-+	panic("fileset: original component called an unmapped kernel function from %p (x0 0x%llx x1 0x%llx)",
-+	    __builtin_ptrauth_strip(__builtin_return_address(0), 0), arg0, arg1);
++	char buf[512];
++	unsigned long caller = (unsigned long)__builtin_return_address(0);
++
++	snprintf(buf, sizeof(buf),
++	    "fileset: original component called an unmapped kernel function from %p (x0 0x%llx x1 0x%llx)",
++	    __builtin_ptrauth_strip((void *)caller, 0), arg0, arg1);
++	{
++		extern void native_usb_debug_panic(const char *, unsigned long) __attribute__((weak_import));
++		if (native_usb_debug_panic != NULL) {
++			native_usb_debug_panic(buf, caller);
++		}
++	}
++	panic("%s", buf);
 +}
