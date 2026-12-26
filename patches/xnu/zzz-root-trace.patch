@@ -1,0 +1,60 @@
+diff --git a/bsd/miscfs/specfs/spec_vnops.c b/bsd/miscfs/specfs/spec_vnops.c
+index cff3a9a..84d5ee9 100644
+--- a/bsd/miscfs/specfs/spec_vnops.c
++++ b/bsd/miscfs/specfs/spec_vnops.c
+@@ -476,23 +476,37 @@ spec_open(struct vnop_open_args *ap)
+ 				SPEC_INIT_BSDUNIT(vp, ap->a_context);
+ 			}
+ 
++			printf("UNIXNU spec_open: %s VBLK vp=%p dev=%x start size ioctls\n", __FUNCTION__, vp, dev);
+ 			if (!VNOP_IOCTL(vp, DKIOCGETBLOCKSIZE, (caddr_t)&blksize, 0, ap->a_context)) {
++				printf("UNIXNU spec_open: %s GETBLOCKSIZE=%u\n", __FUNCTION__, blksize);
+ 				/* Switch to 512 byte sectors (temporarily) */
+ 
+ 				if (!VNOP_IOCTL(vp, DKIOCSETBLOCKSIZE, (caddr_t)&size512, FWRITE, ap->a_context)) {
++					printf("UNIXNU spec_open: %s SETBLOCKSIZE=512 ok\n", __FUNCTION__);
+ 					/* Get the number of 512 byte physical blocks. */
+ 					if (!VNOP_IOCTL(vp, DKIOCGETBLOCKCOUNT, (caddr_t)&blkcnt, 0, ap->a_context)) {
++						printf("UNIXNU spec_open: %s GETBLOCKCOUNT=%llu\n", __FUNCTION__, blkcnt);
+ 						setsize = 1;
++					} else {
++						printf("UNIXNU spec_open: %s GETBLOCKCOUNT failed\n", __FUNCTION__);
+ 					}
++				} else {
++					printf("UNIXNU spec_open: %s SETBLOCKSIZE=512 failed\n", __FUNCTION__);
+ 				}
+ 				/* If it doesn't set back, we can't recover */
+ 				if (VNOP_IOCTL(vp, DKIOCSETBLOCKSIZE, (caddr_t)&blksize, FWRITE, ap->a_context)) {
++					printf("UNIXNU spec_open: %s restore blocksize failed\n", __FUNCTION__);
+ 					/* Perform an explicit close on the block device, as the device is already open */
+ 					spec_close_internal(vp, dev, ap->a_mode, ap->a_context);
+ 
+ 					error = ENXIO;
++				} else {
++					printf("UNIXNU spec_open: %s restore blocksize ok\n", __FUNCTION__);
+ 				}
++			} else {
++				printf("UNIXNU spec_open: %s GETBLOCKSIZE failed\n", __FUNCTION__);
+ 			}
++			printf("UNIXNU spec_open: %s VBLK vp=%p done error=%d\n", __FUNCTION__, vp, error);
+ 
+ 
+ 			vnode_lock(vp);
+diff --git a/bsd/vfs/vfs_subr.c b/bsd/vfs/vfs_subr.c
+index 5b038ca..2350f7c 100644
+--- a/bsd/vfs/vfs_subr.c
++++ b/bsd/vfs/vfs_subr.c
+@@ -1251,11 +1251,13 @@ vfs_mountroot(void)
+ 		mp = vfs_rootmountalloc_internal(vfsp, "root_device");
+ 		mp->mnt_devvp = rootvp;
+ 
++		printf("UNIXNU vfs_mountroot: trying %s\n", vfsp->vfc_name);
+ 		if (vfsp->vfc_mountroot) {
+ 			error = (*vfsp->vfc_mountroot)(mp, rootvp, ctx);
+ 		} else {
+ 			error = VFS_MOUNT(mp, rootvp, 0, ctx);
+ 		}
++		printf("UNIXNU vfs_mountroot: %s returned %d\n", vfsp->vfc_name, error);
+ 
+ 		if (!error) {
+ 			if (bdevvp_rootvp != rootvp) {
