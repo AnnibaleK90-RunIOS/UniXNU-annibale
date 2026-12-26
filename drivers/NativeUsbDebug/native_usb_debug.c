@@ -1241,6 +1241,10 @@ static void poll_events(void)
     }
 }
 
+static uint64_t watchdog_deadline;
+static uint64_t watchdog_last_total;
+static unsigned watchdog_seconds;
+
 static void usb_thread(void *arg __unused, wait_result_t result __unused)
 {
     unsigned reported_generation = 0;
@@ -1249,6 +1253,16 @@ static void usb_thread(void *arg __unused, wait_result_t result __unused)
         native_usb_net_start();
     }
     for (;;) {
+        if (!panicking && watchdog_seconds != 0) {
+            uint64_t total = native_usb_log_total();
+            if (total != watchdog_last_total) {
+                watchdog_last_total = total;
+                clock_interval_to_deadline(watchdog_seconds, NSEC_PER_SEC, &watchdog_deadline);
+            } else if (mach_absolute_time() >= watchdog_deadline) {
+                native_crashlog_record_panic("watchdog: kernel console idle timeout", 0);
+                native_crashlog_panic_reset();
+            }
+        }
         if (os_atomic_cmpxchg(&controller_owner, 0, 1, acquire)) {
             if (!u.failed && !u.reconnect) {
                 poll_events();
@@ -1510,6 +1524,11 @@ void native_usb_debug_start(void)
     u.coding[6] = 8;
     if (!start_controller()) {
         return;
+    }
+    PE_parse_boot_argn("native-usb-debug-watchdog", &watchdog_seconds, sizeof(watchdog_seconds));
+    if (watchdog_seconds != 0) {
+        watchdog_last_total = native_usb_log_total();
+        clock_interval_to_deadline(watchdog_seconds, NSEC_PER_SEC, &watchdog_deadline);
     }
     ready = true;
     thread_t thread;
