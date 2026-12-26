@@ -20,7 +20,7 @@ device_class = "v54ap"
 variant = "Customer Erase Install (IPSW)"
 chip_id = 0x8150
 board_id = 0x0e
-fetch = ["KernelCache", "DeviceTree", "StaticTrustCache", "Cryptex1,SystemTrustCache", "Cryptex1,AppTrustCache"]
+fetch = ["KernelCache", "DeviceTree", "StaticTrustCache", "Cryptex1,SystemTrustCache", "Cryptex1,AppTrustCache", "SystemVolume"]
 
 [kernel.prelink]
 tool = "kits/XnuPrelink/emit_prelink.py"
