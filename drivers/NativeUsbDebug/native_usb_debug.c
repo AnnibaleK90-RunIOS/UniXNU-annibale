@@ -1375,6 +1375,9 @@ static void usb_thread(void *arg __unused, wait_result_t result __unused)
 void native_usb_debug_panic(const char *message, unsigned long caller)
 {
     native_crashlog_mark_panic(caller);
+    native_crashlog_record_panic(message ? message : "(no message)", caller);
+    /* Automation: persist the panic record, then reset straight back to LK fastboot. */
+    native_crashlog_panic_reset();
     extern void native_boot_log_panic(const char *, unsigned long) __attribute__((weak_import));
     if (native_boot_log_panic) {
         native_boot_log_panic(message, caller);

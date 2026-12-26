@@ -19,5 +19,6 @@ void native_usb_tasks_snapshot(const char *process_name);
 void native_usb_debug_panic(const char *message, unsigned long caller);
 void native_crashlog_init(void);
 void native_crashlog_mark_panic(unsigned long caller);
+void native_crashlog_record_panic(const char *message, unsigned long caller);
 void native_crashlog_panic_reset(void);
 #endif

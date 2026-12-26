@@ -88,6 +88,8 @@ uint64_t native_usb_log_overwritten(void)
 #define CRASH_SIZE   0x40000U
 #define CRASH_MAGIC  0x554E5843U  /* "UNXC" */
 #define CRASH_HDR    64U
+#define CRASH_RECORD_OFF  (CRASH_SIZE - 0x1000U)
+#define CRASH_RECORD_MAGIC 0x50414E43U /* "CNAP" */
 typedef struct {
     volatile uint32_t magic;
     volatile uint32_t version;
@@ -113,6 +115,7 @@ static void native_crashlog_ensure(void)
         gCrash->write_pos = 0;
         gCrash->total = 0;
         gCrash->panic_caller = 0;
+        ((volatile uint32_t *)((volatile char *)gCrash + CRASH_RECORD_OFF))[0] = 0;
         gCrash->magic = CRASH_MAGIC;
     }
     gSpmiCore = (volatile uint32_t *)ml_io_map(0x0c400000ULL, 0x1000);
@@ -131,7 +134,7 @@ static void native_crashlog_append_raw(const char *data, unsigned size)
     if (!gCrash || !data || !size) return;
     if (os_atomic_cmpxchg(&gCrashLock, 0, 1, acquire) == 0) return;
     uint64_t total = gCrash->total;
-    unsigned cap = CRASH_SIZE - CRASH_HDR;
+    unsigned cap = CRASH_RECORD_OFF - CRASH_HDR;
     unsigned pos = (unsigned)(total % cap);
     for (unsigned i = 0; i < size; i++) {
         unsigned p = pos + i;
@@ -142,6 +145,29 @@ static void native_crashlog_append_raw(const char *data, unsigned size)
     gCrash->write_pos = (uint32_t)(total % cap);
     gCrash->total = total;
     os_atomic_store(&gCrashLock, 0, release);
+}
+
+void native_crashlog_record_panic(const char *message, unsigned long caller)
+{
+    native_crashlog_ensure();
+    if (!gCrash) return;
+    typedef struct {
+        volatile uint32_t magic;
+        volatile uint32_t length;
+        volatile uint64_t caller;
+        volatile char message[512];
+    } crash_panic_record_t;
+    crash_panic_record_t *r = (crash_panic_record_t *)((volatile char *)gCrash + CRASH_RECORD_OFF);
+    unsigned n = 0;
+    if (message) {
+        while (n < sizeof(r->message) - 1 && message[n]) n++;
+    }
+    r->magic = 0;
+    for (unsigned i = 0; i < n; i++) r->message[i] = message[i];
+    r->message[n] = 0;
+    r->length = n;
+    r->caller = caller;
+    r->magic = CRASH_RECORD_MAGIC;
 }
 
 void native_crashlog_mark_panic(unsigned long caller)
