@@ -1244,6 +1244,7 @@ static void poll_events(void)
 static uint64_t watchdog_deadline;
 static uint64_t watchdog_last_total;
 static unsigned watchdog_seconds;
+static unsigned reset_test_seconds;
 
 static void usb_thread(void *arg __unused, wait_result_t result __unused)
 {
@@ -1251,6 +1252,15 @@ static void usb_thread(void *arg __unused, wait_result_t result __unused)
     bool reported_link = false;
     if (native_usb_net_start) {
         native_usb_net_start();
+    }
+    if (reset_test_seconds != 0) {
+        uint64_t deadline;
+        clock_interval_to_deadline(reset_test_seconds, NSEC_PER_SEC, &deadline);
+        while (mach_absolute_time() < deadline) {
+            delay(100);
+        }
+        native_crashlog_record_panic("reset test: direct PSCI from kernel", 0);
+        native_crashlog_panic_reset();
     }
     for (;;) {
         if (!panicking && watchdog_seconds != 0) {
@@ -1526,6 +1536,7 @@ void native_usb_debug_start(void)
         return;
     }
     PE_parse_boot_argn("native-usb-debug-watchdog", &watchdog_seconds, sizeof(watchdog_seconds));
+    PE_parse_boot_argn("native-usb-debug-reset-test", &reset_test_seconds, sizeof(reset_test_seconds));
     if (watchdog_seconds != 0) {
         watchdog_last_total = native_usb_log_total();
         clock_interval_to_deadline(watchdog_seconds, NSEC_PER_SEC, &watchdog_deadline);
