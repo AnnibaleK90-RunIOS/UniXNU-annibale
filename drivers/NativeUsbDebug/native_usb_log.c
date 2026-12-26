@@ -147,6 +147,16 @@ static void native_crashlog_append_raw(const char *data, unsigned size)
     os_atomic_store(&gCrashLock, 0, release);
 }
 
+static void crashlog_clean_to_poc(const void *base, unsigned size)
+{
+    uintptr_t begin = (uintptr_t)base & ~(uintptr_t)63U;
+    uintptr_t end = (uintptr_t)base + size;
+    for (uintptr_t line = begin; line < end; line += 64U) {
+        __asm__ volatile ("dc cvac, %0" :: "r" (line) : "memory");
+    }
+    __asm__ volatile ("dsb sy" ::: "memory");
+}
+
 void native_crashlog_record_panic(const char *message, unsigned long caller)
 {
     native_crashlog_ensure();
@@ -222,6 +232,7 @@ void native_crashlog_panic_reset(void)
     static const char end[] = "\n=== UNIXNU PANIC END ===\n";
     native_crashlog_append_raw(end, sizeof(end) - 1);
     if (gCrash) gCrash->flags |= 2u;
+    if (gCrash) crashlog_clean_to_poc(gCrash, CRASH_SIZE);
     __asm__ volatile ("dsb sy" ::: "memory");
     /* The SDAM fastboot reason is written by UEFI before the kernel starts. */
     register uint64_t x0 __asm__("x0") = 0x84000009ULL;
