@@ -60,18 +60,6 @@ loader_set_scanout_pa(uint64_t pa)
 }
 
 /* HackiOS prints through annibale_tl() with a 320 byte line buffer. */
-void
-annibale_tl(const char *format, ...)
-{
-	char line[321];
-	va_list ap;
-
-	va_start(ap, format);
-	vprintf(format, ap);
-	va_end(ap);
-	(void)line;
-}
-
 /* Sensors and the dark-sleep HUD are optional diagnostics for the renderer. */
 int
 annibale_sensors_accel_xyz(int32_t xyz[3], uint64_t *received_at)
@@ -287,14 +275,6 @@ annibale_scm_waitq(int64_t answer, uint64_t queue, uint64_t *function)
 }
 
 /* Platform identity: this kernel only runs on the Redmi K90 (annibale). */
-bool
-annibale_platform_is_annibale(void)
-{
-	return true;
-}
-
-uint32_t annibale_frames_shown;
-
 void
 annibale_busy(enum annibale_busy who, bool busy)
 {
@@ -428,17 +408,30 @@ annibale_rest_deadline(uint32_t ms, uint32_t off_ms)
 	return deadline;
 }
 
-void
-annibale_touch_post(uint32_t type, uint32_t finger, uint32_t x, uint32_t y)
-{
-	(void)type;
-	(void)finger;
-	(void)x;
-	(void)y;
-}
-
 bool
 loader_return_quiescing(void)
 {
 	return false;
 }
+
+/* Input/touch path: these parts of the HackiOS tree (cpufreq, fingerprint,
+ * USB, Wi-Fi, storage, bt probe, virtio input) are ported in later stages. */
+void annibale_cpufreq_touch(void) { }
+bool annibale_fp_lock_target(void) { return false; }
+void annibale_fp_notify_touch(uint32_t type, uint32_t finger, uint32_t x_norm, uint32_t y_norm)
+{
+	(void)type; (void)finger; (void)x_norm; (void)y_norm;
+}
+bool annibale_fp_wake_enabled(void) { return false; }
+bool annibale_panel_is_off(void) { return false; }
+void annibale_touch_stacks(void) { }
+bool annibale_usb_host_attached(uint32_t *link) { (void)link; return false; }
+bool annibale_usb_native_owned(void) { return false; }
+void annibale_var_save_on_return(void) { }
+void annibale_wifi_stop(void) { }
+void annibale_cpufreq_init(void) { }
+void annibale_net_init(void) { }
+void annibale_ufs_init(void) { }
+void annibale_bt_probe_init(void) { }
+void annibale_virtio_input_init(void) { }
+void loader_return_by_gesture(void) { printf("hackios-port: exit gesture ignored\n"); }

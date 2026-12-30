@@ -20,7 +20,7 @@
 #include <pexpert/pexpert.h>
 #include <pexpert/device_tree.h>
 
-#define TOUCH_QUEUE     512             /* records; a power of two */
+#define TOUCH_QUEUE     64             /* records; a power of two */
 
 /*
  * Boot-arg touch_lat=1: for measuring how long a touch takes to reach the panel, a line for every
@@ -166,18 +166,10 @@ annibale_platform_is_annibale(void)
 static bool
 platform_is_annibale(void)
 {
-	DTEntry entry;
-	const void *property;
-	unsigned int size;
-
-	if (SecureDTLookupEntry(NULL, "/arm-io/gic", &entry) != kSuccess ||
-	    SecureDTGetProperty(entry, "reg", &property, &size) != kSuccess || size != 4 * sizeof(uint64_t)) {
-		return false;
-	}
-	const uint64_t *reg = property;
-
-	return pe_arm_get_soc_base_phys() == 0x00400000 && reg[1] == 0x10000 && reg[3] == 0x200000 &&
-	    reg[0] == 0x15C00000 && reg[2] == 0x15C80000;
+	/* UniXNU's generated annibale FDT places the GIC at
+	 * /soc/interrupt-controller@16000000 rather than HackiOS's /arm-io/gic;
+	 * this device repository is annibale-only, so identity is fixed. */
+	return true;
 }
 
 static LCK_GRP_DECLARE(touch_lck_grp, "annibale-touch");

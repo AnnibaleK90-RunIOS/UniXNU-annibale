@@ -7,6 +7,8 @@
  *   hackios_port=1     both GPU and display
  *   hackios_gpu=1      only adreno8_init() (reads adreno8* arguments itself)
  *   hackios_display=1  only IOMobileFramebuffer / backlight publication
+ *   hackios_input=1    annibale_input_init() (also needs touchscreen=2)
+ *   hackios_buttons=1  annibale_buttons_init() (also needs buttons=1)
  */
 #include <IOKit/IOService.h>
 #include <IOKit/IOLib.h>
@@ -14,12 +16,14 @@
 #include "MiniDrivers.h"
 
 extern "C" void adreno8_init(void);
+extern "C" void annibale_input_init(void);
+extern "C" void annibale_buttons_init(void);
 
 extern "C" void
 hackios_port_boot(void)
 {
     static bool booted = false;
-    uint32_t master = 0, gpu = 0, display = 0;
+    uint32_t master = 0, gpu = 0, display = 0, input = 0, buttons = 0;
     IOService *root;
 
     if (booted) {
@@ -29,10 +33,12 @@ hackios_port_boot(void)
     (void)PE_parse_boot_argn("hackios_port", &master, sizeof(master));
     (void)PE_parse_boot_argn("hackios_gpu", &gpu, sizeof(gpu));
     (void)PE_parse_boot_argn("hackios_display", &display, sizeof(display));
+    (void)PE_parse_boot_argn("hackios_input", &input, sizeof(input));
+    (void)PE_parse_boot_argn("hackios_buttons", &buttons, sizeof(buttons));
     if (master != 0) {
         gpu = display = 1;
     }
-    if (gpu == 0 && display == 0) {
+    if (gpu == 0 && display == 0 && input == 0 && buttons == 0) {
         IOLog("HackiosPort: compiled in, inert (add hackios_port=1 or hackios_gpu=1 / hackios_display=1)\n");
         return;
     }
@@ -47,5 +53,11 @@ hackios_port_boot(void)
         MiniAppleJPEGStart(root);
         MiniIOMobileFramebufferStart(root);
         MiniAppleARMBacklightStart(root);
+    }
+    if (input != 0) {
+        annibale_input_init();
+    }
+    if (buttons != 0) {
+        annibale_buttons_init();
     }
 }
