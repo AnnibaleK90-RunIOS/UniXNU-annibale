@@ -1,0 +1,19 @@
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -1095,6 +1095,16 @@
+ 				native_owner_root_checkpoint(autherr, owner, device);
+ 			}
+ #endif
++#if DEVELOPMENT || DEBUG
++			if (autherr && !owner_authorized && rootvnode) {
++				unsigned native_ufs_root = 0;
++				if (PE_parse_boot_argn("native-ufs-root", &native_ufs_root, sizeof(native_ufs_root)) && native_ufs_root == 1 &&
++				    (vfs_flags(vnode_mount(rootvnode)) & MNT_RDONLY)) {
++					printf("NativeUfs: rootvp authorized on read-only UFS OS window (autherr=%d)\n", autherr);
++					owner_authorized = 1;
++				}
++			}
++#endif
+ 			if (autherr && !owner_authorized) {
+ 				panic("rootvp not authenticated after mounting");
+ 			}

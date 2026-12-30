@@ -33,8 +33,17 @@ void native_usb_log_append(const char *data, int size)
         return;
     }
     if (!os_atomic_cmpxchg(&writer, 0, 1, acquire)) {
-        os_atomic_add(&dropped, (uint64_t)size, relaxed);
-        return;
+        /* Console writers run on several CPUs during boot. A single lost line can hide the
+         * failure that matters, so yield briefly for the current writer before dropping. */
+        bool acquired = false;
+        for (unsigned spin = 0; spin < 200000; ++spin) {
+            if (os_atomic_cmpxchg(&writer, 0, 1, acquire)) { acquired = true; break; }
+            __asm__ volatile ("yield" ::: "memory");
+        }
+        if (!acquired) {
+            os_atomic_add(&dropped, (uint64_t)size, relaxed);
+            return;
+        }
     }
 
     for (int index = 0; index < size; ++index) {
@@ -100,7 +109,7 @@ typedef struct {
     volatile uint64_t reserved;
 } crash_hdr_t;
 static crash_hdr_t *gCrash;
-static volatile uint32_t *gSpmiCore, *gSpmiObsrv, *gSpmiWrite;
+static volatile uint32_t *gSpmiCore, *gSpmiCnfg, *gSpmiObsrv, *gSpmiWrite;
 static uint32_t _Atomic gCrashLock;
 
 static void native_crashlog_ensure(void)
@@ -118,7 +127,8 @@ static void native_crashlog_ensure(void)
         ((volatile uint32_t *)((volatile char *)gCrash + CRASH_RECORD_OFF))[0] = 0;
         gCrash->magic = CRASH_MAGIC;
     }
-    gSpmiCore = (volatile uint32_t *)ml_io_map(0x0c400000ULL, 0x1000);
+    gSpmiCore = (volatile uint32_t *)ml_io_map(0x0c400000ULL, 0x4000);
+    gSpmiCnfg = (volatile uint32_t *)ml_io_map(0x0c42d000ULL, 0x4000);
     gSpmiObsrv = (volatile uint32_t *)ml_io_map(0x0c440000ULL, 0x8000);
     gSpmiWrite = (volatile uint32_t *)ml_io_map(0x0c500000ULL, 0x400000);
 }
@@ -205,14 +215,14 @@ static int spmi_read_reg(unsigned ch, unsigned reg, unsigned char *out)
 
 static int write_fastboot_reason(void)
 {
-    if (!gSpmiCore || !gSpmiObsrv || !gSpmiWrite) return 0;
+    if (!gSpmiCore || !gSpmiCnfg || !gSpmiObsrv || !gSpmiWrite) return 0;
     if (gSpmiCore[0] < 0x70000000u) return 0;
     uint32_t channels = gSpmiCore[1] & 0x7ffu;
     if (!channels || channels > 1024) channels = 1024;
     for (uint32_t n = 0; n < channels; n++) {
         uint32_t map = gSpmiCore[(0x2000/4) + n];
         if (((map >> 8) & 0xfffu) != 0x071u) continue;
-        if ((gSpmiCore[(0x2d000/4) + n] & 7u) != 0) continue;
+        if ((gSpmiCnfg[n] & 7u) != 0) continue;
         unsigned char orig = 0, rb = 0;
         if (!spmi_read_reg(n, 0x48, &orig)) return 0;
         volatile uint32_t *wb = gSpmiWrite + (0x1000/4) * n;
@@ -234,7 +244,11 @@ void native_crashlog_panic_reset(void)
     if (gCrash) gCrash->flags |= 2u;
     if (gCrash) crashlog_clean_to_poc(gCrash, CRASH_SIZE);
     __asm__ volatile ("dsb sy" ::: "memory");
-    /* The SDAM fastboot reason is written by UEFI before the kernel starts. */
+    /* Make the reset land in LK fastboot even when UEFI did not leave a reason behind. */
+    int fastboot_reason = write_fastboot_reason();
+    if (gCrash) gCrash->flags |= fastboot_reason ? 8u : 4u;
+    native_crashlog_append_raw("UNIXNU RESET FASTBOOT\n", 22);
+    __asm__ volatile ("dsb sy" ::: "memory");
     register uint64_t x0 __asm__("x0") = 0x84000009ULL;
     __asm__ volatile ("smc #0" : "+r"(x0)
                       : : "x1","x2","x3","x4","x5","x6","x7","x8","x9","x10","x11","x12","x13","x14","x15","x16","x17","memory");

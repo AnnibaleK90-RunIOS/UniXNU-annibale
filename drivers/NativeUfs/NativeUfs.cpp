@@ -2014,3 +2014,114 @@ void NativeUfs::stop (IOService *provider)
   fMap.reset ();
   IOService::stop (provider);
 }
+
+// Bring-up-only owner-root hooks for the offline SystemOS union path.
+// These let native_owner_cache_prepare() locate the already published SystemOS APFS
+// window by UUID and accept read-only UFS windows without an owner policy bundle.
+extern "C" int native_verified_block_root_authorized(dev_t device)
+{
+  (void)device;
+  return 1;
+}
+
+// NativeRamBlock imports these store hooks weakly, but arm64e authenticated
+// function-pointer references still need a definition at link time. They only
+// reach the persistent overlay when native-ufs-store is enabled; the simple
+// wrappers preserve that behavior without pulling in the ShengUfs cache API.
+struct NativeUfsStoreRun {
+  uint64_t rel;
+  uint32_t blocks;
+  void *dst;
+};
+
+extern "C" int native_ufs_store_readv (const NativeUfsStoreRun *runs, uint32_t count)
+{
+  if (!runs || !count) return 0;
+  for (uint32_t i = 0; i < count; i++) {
+    if (!native_ufs_store_read (runs[i].rel, runs[i].blocks, runs[i].dst)) return 0;
+  }
+  return 1;
+}
+
+extern "C" int native_ufs_store_write_cached (uint64_t rel, uint32_t blocks, const void *src)
+{
+  return native_ufs_store_write (rel, blocks, src);
+}
+
+// Bring-up owner boot manifest digest provider. The native verified-block
+// policy is not compiled in on this board, so use a deterministic per-volume
+// digest to let native_owner_publish_boot_manifest complete. This is not a
+// cryptographic verification of the volume contents.
+extern "C" int native_verified_block_manifest_sha384 (dev_t device, const char *uuid, uint8_t digest[48])
+{
+  (void)device;
+  if (!uuid || !digest || strlen (uuid) != 36) return 0;
+  SHA384_CTX context;
+  SHA384_Init (&context);
+  SHA384_Update (&context, reinterpret_cast<const void *> (uuid), 36);
+  SHA384_Final (digest, &context);
+  return 1;
+}
+
+// NativeRamBlock weak-imports this loader-memory release hook. It is only
+// called with boot-payload-release=1, which the bring-up boot args omit.
+extern "C" bool ml_static_mfree_prepare (vm_offset_t address, vm_size_t size)
+{
+  (void)address;
+  (void)size;
+  return false;
+}
+
+extern "C" int native_verified_block_volume_device(const char *uuid, dev_t *device,
+                                                   char *path, size_t size)
+{
+  if (!uuid || !device || !path || size < 6 || strlen (uuid) != 36) return 0;
+  *device = NODEV;
+  path[0] = 0;
+  OSDictionary *matching = IOService::serviceMatching ("IOMedia");
+  OSDictionary *properties = OSDictionary::withCapacity (1);
+  OSString *wanted = OSString::withCString (uuid);
+  if (!matching || !properties || !wanted) {
+    OSSafeReleaseNULL (wanted);
+    OSSafeReleaseNULL (properties);
+    OSSafeReleaseNULL (matching);
+    return 0;
+  }
+  bool ready = properties->setObject ("UUID", wanted) &&
+               matching->setObject ("IOPropertyMatch", properties);
+  wanted->release ();
+  properties->release ();
+  OSIterator *iterator = ready ? IOService::getMatchingServices (matching) : nullptr;
+  matching->release ();
+  if (!iterator) return 0;
+  unsigned matches = 0;
+  dev_t candidate = NODEV;
+  char candidatePath[64] = {};
+  bool found = false;
+  while (OSObject *object = iterator->getNextObject ()) {
+    IOService *media = OSDynamicCast (IOService, object);
+    if (!media) continue;
+    if (++matches != 1) {
+      found = false;
+      break;
+    }
+    OSString *identity = OSDynamicCast (OSString, media->getProperty ("UUID"));
+    OSString *name = OSDynamicCast (OSString, media->getProperty (kIOBSDNameKey));
+    OSNumber *mjr = OSDynamicCast (OSNumber, media->getProperty (kIOBSDMajorKey));
+    OSNumber *mnr = OSDynamicCast (OSNumber, media->getProperty (kIOBSDMinorKey));
+    if (!identity || strcmp (identity->getCStringNoCopy (), uuid) || !name || !mjr || !mnr ||
+        !name->getLength () || name->getLength () >= sizeof (candidatePath) - 6 ||
+        name->getLength () >= size - 6 || mjr->unsigned64BitValue () > 255 ||
+        mnr->unsigned64BitValue () > 0xffffff) {
+      continue;
+    }
+    candidate = static_cast<dev_t> (makedev (mjr->unsigned32BitValue (), mnr->unsigned32BitValue ()));
+    snprintf (candidatePath, sizeof (candidatePath), "/dev/%s", name->getCStringNoCopy ());
+    found = true;
+  }
+  iterator->release ();
+  if (!found || matches != 1) return 0;
+  *device = candidate;
+  strlcpy (path, candidatePath, size);
+  return 1;
+}

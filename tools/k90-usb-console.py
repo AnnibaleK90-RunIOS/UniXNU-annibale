@@ -16,13 +16,18 @@ def open_device():
     if dev is None:
         print('K90 USB debug device 1209:0001 not found; waiting', file=sys.stderr)
         return None
-    dev.set_configuration(1)
-    for intf in (0, 1, 2):
+    # The host cdc_acm/cdc_ether drivers attach immediately; detach before
+    # claiming the interfaces (set_configuration fails with EBUSY otherwise).
+    for intf in (0, 1, 2, 3):
         try:
             if dev.is_kernel_driver_active(intf):
                 dev.detach_kernel_driver(intf)
         except (usb.core.USBError, NotImplementedError):
             pass
+    try:
+        dev.set_configuration(1)
+    except usb.core.USBError:
+        pass
     usb.util.claim_interface(dev, 0)
     usb.util.claim_interface(dev, 1)
     # 115200 8N1; then DTR | RTS (the debug driver gates transmit on DTR).

@@ -1,0 +1,38 @@
+diff --git a/osfmk/arm64/sleh.c b/osfmk/arm64/sleh.c
+index 0554aa8..7d1127b 100644
+--- a/osfmk/arm64/sleh.c
++++ b/osfmk/arm64/sleh.c
+@@ -69,6 +69,7 @@
+ #include <sys/kdebug.h>
+ #include <sys/code_signing.h>
+ #include <sys/reason.h>
++extern pid_t proc_getpid(proc_t);
+ #include <kperf/kperf.h>
+ 
+ #include <kern/policy_internal.h>
+@@ -2072,6 +2073,25 @@ handle_user_abort(arm_saved_state_t *state, uint64_t esr, vm_offset_t fault_addr
+ #endif
+ 
+ 	codes[1] = fault_addr;
++	if (current_proc() != NULL && proc_getpid(current_proc()) == 1) {
++		struct arm_saved_state64 *ss = saved_state64(state);
++		uint32_t insn = 0, prev = 0;
++		uint64_t tcr = 0;
++		(void)copyin(ss->pc, &insn, sizeof(insn));
++		(void)copyin(ss->pc - 0x20, &prev, sizeof(prev));
++		__asm__ volatile("mrs %0, tcr_el1" : "=r"(tcr));
++		printf("T733 USERABORT pid=1 esr=%#llx far=%#llx pc=%#llx lr=%#llx fp=%#llx sp=%#llx cpsr=%#x x0=%#llx x1=%#llx x8=%#llx x19=%#llx x20=%#llx x21=%#llx x22=%#llx x23=%#llx x24=%#llx x25=%#llx x26=%#llx x27=%#llx x28=%#llx tcr=%#llx insn=%#x prev20=%#x\n",
++		    (unsigned long long)esr, (unsigned long long)fault_addr,
++		    (unsigned long long)ss->pc, (unsigned long long)ss->lr,
++		    (unsigned long long)ss->fp, (unsigned long long)ss->sp,
++		    ss->cpsr, (unsigned long long)ss->x[0], (unsigned long long)ss->x[1],
++		    (unsigned long long)ss->x[8], (unsigned long long)ss->x[19],
++		    (unsigned long long)ss->x[20], (unsigned long long)ss->x[21],
++		    (unsigned long long)ss->x[22], (unsigned long long)ss->x[23],
++		    (unsigned long long)ss->x[24], (unsigned long long)ss->x[25],
++		    (unsigned long long)ss->x[26], (unsigned long long)ss->x[27],
++		    (unsigned long long)ss->x[28], (unsigned long long)tcr, insn, prev);
++	}
+ #if __has_feature(ptrauth_calls)
+ 	bool is_data_abort = (ESR_EC(esr) == ESR_EC_DABORT_EL0);
+ 	if (user_fault_matches_pac_error_code(fault_addr, get_saved_state_pc(state), is_data_abort)) {

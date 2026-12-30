@@ -1,0 +1,17 @@
+--- a/iokit/Kernel/IOPlatformExpert.cpp
++++ b/iokit/Kernel/IOPlatformExpert.cpp
+@@ -1008,6 +1008,14 @@
+ int
+ PEHaltRestartInternal(unsigned int type, uint32_t details)
+ {
++#if defined(__arm64__)
++	/* Go straight to PSCI: the bring-up kernel has no PM clients that can
++	 * complete the shutdown notification handshake before the 30 s timer. */
++	if (native_platform_halt_restart != NULL &&
++	    (type == kPERestartCPU || type == kPEHaltCPU || type == kPEUPSDelayHaltCPU)) {
++		return native_platform_halt_restart(type);
++	}
++#endif
+ 	IOPMrootDomain    *pmRootDomain;
+ 	AbsoluteTime      deadline;
+ 	thread_call_t     shutdown_hang;

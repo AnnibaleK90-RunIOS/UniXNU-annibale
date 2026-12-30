@@ -1,0 +1,15 @@
+--- a/iokit/Kernel/IOPlatformExpert.cpp
++++ b/iokit/Kernel/IOPlatformExpert.cpp
+@@ -1117,6 +1117,12 @@
+ int
+ PEHaltRestart(unsigned int type)
+ {
++	if (type == kPEPanicRestartCPU || type == kPEPanicRestartCPUNoCallouts) {
++		extern void native_crashlog_panic_reset(void) __attribute__((weak_import));
++		if (native_crashlog_panic_reset != NULL) {
++			native_crashlog_panic_reset();
++		}
++	}
+ 	return PEHaltRestartInternal(type, 0);
+ }
+ 

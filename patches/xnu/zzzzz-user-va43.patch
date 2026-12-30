@@ -1,0 +1,76 @@
+--- a/pexpert/pexpert/arm64/BCM2837.h
++++ b/pexpert/pexpert/arm64/BCM2837.h
+@@ -20,6 +20,14 @@
+ #define __ARM_DEBUG__             7
+ #define __ARM64_PMAP_SUBPAGE_L1__ 1
+ 
++/* iOS 27 userland uses 43-bit user VAs. Keep the boot-time 38-bit T0SZ so
++ * start.s's 3-level V=P bootstrap tables stay valid; switch a CPU's T0SZ to
++ * 21 when it activates a user pmap (pmap_set). */
++#if !(defined(XNU_ARM64_16K_PAGES) && XNU_ARM64_16K_PAGES)
++#define ARM_PARAMETERIZED_PMAP 1
++#define XNU_USER_VA43 1
++#endif
++
+ /* Native ARMv8.1+ targets select PAN explicitly; the original A53 target has none. */
+ #if defined(XNU_NATIVE_PAN) && XNU_NATIVE_PAN
+ #define __ARM_PAN_AVAILABLE__      1
+--- a/osfmk/arm/pmap/pmap.c
++++ b/osfmk/arm/pmap/pmap.c
+@@ -313,6 +313,28 @@
+ 	.pta_va_valid_mask = ARM_PTE_T0_REGION_MASK(TCR_EL1_4KB),
+ };
+ 
++#if defined(XNU_USER_VA43) && XNU_USER_VA43
++/* User address space is 43-bit (TCR_EL1.T0SZ=21 at runtime): four levels.
++ * Its PAC field starts at bit 43, matching iOS 27 libobjc's ISA mask. */
++const struct page_table_attr pmap_pt_attr_4k_user = {
++	.pta_level_info = pmap_table_level_info_4k,
++	.pta_root_level = PMAP_TT_L0_LEVEL,
++	.pta_commpage_level = PMAP_TT_L1_LEVEL,
++	.pta_max_level = PMAP_TT_L3_LEVEL,
++	.pta_ops = &native_pt_ops,
++	.ap_ro = ARM_PTE_AP(AP_RORO),
++	.ap_rw = ARM_PTE_AP(AP_RWRW),
++	.ap_rona = ARM_PTE_AP(AP_RONA),
++	.ap_rwna = ARM_PTE_AP(AP_RWNA),
++	.ap_xn = ARM_PTE_PNX | ARM_PTE_NX,
++	.ap_x = ARM_PTE_PNX,
++	.pta_page_size = 4096,
++	.pta_pagezero_size = 4096,
++	.pta_page_shift = 12,
++	.pta_va_valid_mask = ARM_PTE_REGION_MASK(21),
++};
++#endif
++
+ const struct page_table_attr pmap_pt_attr_16k = {
+ 	.pta_level_info = pmap_table_level_info_16k,
+ 	.pta_root_level = PMAP_TT_L1_LEVEL,
+@@ -3119,6 +3141,9 @@
+ #if ARM_PARAMETERIZED_PMAP
+ 	/* Default to the native pt_attr */
+ 	p->pmap_pt_attr = native_pt_attr;
++#if defined(XNU_USER_VA43) && XNU_USER_VA43
++	p->pmap_pt_attr = &pmap_pt_attr_4k_user;
++#endif
+ #endif /* ARM_PARAMETERIZED_PMAP */
+ #if __ARM_MIXED_PAGE_SIZE__
+ 	if (flags & PMAP_CREATE_FORCE_4K_PAGES) {
+@@ -8000,6 +8025,17 @@
+ #endif /* __ARM_MIXED_PAGE_SIZE__ */
+ 
+ 
++#if defined(XNU_USER_VA43) && XNU_USER_VA43 && !__ARM_16K_PG__
++	if (pmap != kernel_pmap) {
++		uint64_t tcr;
++		__asm__ volatile ("mrs %0, tcr_el1" : "=r" (tcr));
++		uint64_t wanted = (tcr & ~TCR_T0SZ_MASK) | 21ULL;
++		if (wanted != tcr) {
++			__asm__ volatile ("msr tcr_el1, %0" :: "r" (wanted) : "memory");
++			__asm__ volatile ("isb");
++		}
++	}
++#endif
+ 	if (pmap != kernel_pmap) {
+ 		set_mmu_ttb((pmap->ttep & TTBR_BADDR_MASK) | (((uint64_t)pmap->hw_asid) << TTBR_ASID_SHIFT));
+ 	} else if (!pmap_user_ttb_is_clear()) {

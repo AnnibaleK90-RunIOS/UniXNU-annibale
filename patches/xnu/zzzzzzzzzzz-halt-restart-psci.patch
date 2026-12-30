@@ -1,0 +1,25 @@
+--- a/iokit/Kernel/IOPlatformExpert.cpp
++++ b/iokit/Kernel/IOPlatformExpert.cpp
+@@ -336,4 +336,9 @@
+ int (*PE_halt_restart)(unsigned int type) = NULL;
+ 
++#if defined(__arm64__)
++/* Prefer the board PSCI conduit over a later-installed watchdog hook. */
++extern "C" int native_platform_halt_restart(unsigned int type) __attribute__((weak_import));
++#endif
++
+ int
+ IOPlatformExpert::haltRestart(unsigned int type)
+@@ -353,6 +358,12 @@
+ 		type = kPEHaltCPU;
+ 	}
+ 
++#if defined(__arm64__)
++	if (native_platform_halt_restart != NULL) {
++		return native_platform_halt_restart(type);
++	}
++#endif
++
+ #if defined (__x86_64__)
+ 	// On ARM kPEPanicRestartCPU is supported in the drivers
+ 	if (type == kPEPanicRestartCPU) {

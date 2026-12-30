@@ -14,3 +14,23 @@ CONFIG_XNU_KERNEL_CHAINED_FIXUPS=y
 # CONFIG_XNU_NATIVE_LEGACY_DISPLAY is not set  # no display component selected yet
 # CONFIG_XNU_NATIVE_ADRENO is not set  # Adreno 830 component not selected yet
 CONFIG_XNU_NATIVE_UFS=y
+# iOS 27 launchd needs the SystemOS cryptex union-mounted over / and the owner
+# cache startup selection (dyld no-ignition bit). The current bring-up image
+# has no signed owner root policy yet, so NativeUfs supplies the temporary
+# authorization/volume lookup hooks and this explicit opt-in skips the build
+# script's owner-trust guard.
+CONFIG_XNU_OWNER_CACHE_MOUNT=y
+CONFIG_XNU_OWNER_CACHE_STARTUP=y
+CONFIG_XNU_OWNER_UNION_SYSTEMOS=y
+CONFIG_XNU_OWNER_UNVERIFIED_STARTUP=y
+CONFIG_XNU_OWNER_CACHE_VOLUME_UUID="C78313FC-73C7-461D-A8A7-D3273E1B2B7B"
+CONFIG_XNU_OWNER_ROOT_VOLUME_UUID="2913A3C9-CACD-44DB-A47E-90F19C3610A5"
+# Scratch Data volume from the packed APFS seed: launchd needs a writable
+# /private/var for keybag/usermanagerd. NativeRamBlock parses DBRDISK1 and
+# only needs the NativeUfs store hooks; this bring-up keeps source crypto.
+CONFIG_XNU_NATIVE_RAM_BLOCK=y
+CONFIG_XNU_OWNER_BOOT_MANIFEST=y
+CONFIG_XNU_OWNER_DATA_MOUNT=y
+CONFIG_XNU_OWNER_DATA_VOLUME_UUID="40133143-66A1-410C-ABFA-2755EE250E2B"
+# AppleKeyStoreState + K90 board probe (scripts/build-annibale-keystore.py).
+CONFIG_XNU_EXTRA_LD_ARCHIVES="-Wl,-force_load,{tree}/build/annibale-keystore/libAnnibaleKeyStore.a"

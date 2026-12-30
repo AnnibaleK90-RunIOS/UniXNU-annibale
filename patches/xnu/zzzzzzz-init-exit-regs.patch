@@ -1,0 +1,46 @@
+--- a/bsd/kern/kern_exit.c
++++ b/bsd/kern/kern_exit.c
+@@ -74,6 +74,9 @@
+ 
+ #include <machine/reg.h>
+ #include <machine/psl.h>
++#if defined(__arm64__)
++#include <arm/thread.h>
++#endif
+ #include <stdatomic.h>
+ 
+ #include <sys/param.h>
+@@ -1993,6 +1996,33 @@
+ 
+ 	char *exit_reason_desc = exit_reason_get_string_desc(p->p_exit_reason);
+ 
++#if defined(__arm64__)
++	if (p == initproc) {
++		thread_t cur = current_thread();
++		struct arm_saved_state *saved = get_user_regs(cur);
++		if (saved != NULL && is_saved_state64(saved)) {
++			struct arm_saved_state64 *s64 = saved_state64(saved);
++			printf("INITREGSS pc=0x%llx lr=0x%llx fp=0x%llx sp=0x%llx cpsr=0x%x\n",
++			    (unsigned long long)get_saved_state_pc(saved),
++			    (unsigned long long)get_saved_state_lr(saved),
++			    (unsigned long long)get_saved_state_fp(saved),
++			    (unsigned long long)get_saved_state_sp(saved), s64->cpsr);
++			uint64_t stackwords[32];
++			if (copyin((user_addr_t)s64->sp, stackwords, sizeof(stackwords)) == 0) {
++				for (int i = 0; i < 32; i += 8) {
++					printf("INITSTACK %d: %llx %llx %llx %llx %llx %llx %llx %llx\n", i,
++					    (unsigned long long)stackwords[i + 0], (unsigned long long)stackwords[i + 1],
++					    (unsigned long long)stackwords[i + 2], (unsigned long long)stackwords[i + 3],
++					    (unsigned long long)stackwords[i + 4], (unsigned long long)stackwords[i + 5],
++					    (unsigned long long)stackwords[i + 6], (unsigned long long)stackwords[i + 7]);
++				}
++			} else {
++				printf("INITSTACK copyin failed\n");
++			}
++		}
++	}
++#endif
++
+ 	if (p->p_exit_reason == OS_REASON_NULL) {
+ 		printf("pid %d exited -- no exit reason available -- (signal %d, exit %d)\n",
+ 		    proc_getpid(p), WTERMSIG(rv), WEXITSTATUS(rv));

@@ -24,8 +24,13 @@
 #include <pexpert/device_tree.h>
 #include <pexpert/pexpert.h>
 #include <sys/param.h>
+#include <sys/proc.h>
+#include <sys/proc_private.h>
+#include <sys/proc_internal.h>
 #include <sys/errno.h>
 #include <sys/systm.h>
+#include <sys/vnode.h>
+#include <sys/mount.h>
 #include <vm/pmap.h>
 #include <vm/vm_kern.h>
 #include <vm/vm_kern_xnu.h>
@@ -47,6 +52,17 @@ extern void native_usb_net_receive(const void *, unsigned) __attribute__((weak_i
 extern void native_usb_net_set_link(int) __attribute__((weak_import));
 extern void native_usb_net_start(void) __attribute__((weak_import));
 extern void native_usb_net_dump_stats(void) __attribute__((weak_import));
+extern int (*PE_halt_restart)(unsigned int type);
+
+extern unsigned long cs_native4k_full_blocks, cs_native4k_page_checks, cs_native4k_ready_blobs;
+extern unsigned long cs_validate_page_bad_hash;
+extern uint64_t cs_native4k_read_ticks, cs_native4k_hash_ticks, cs_native4k_bytes;
+extern volatile int native_owner_cache_stage, native_owner_cache_status, native_owner_cache_mount_status;
+extern volatile int native_owner_cache_readonly, native_owner_cache_authorized, native_owner_cache_root_recheck;
+extern volatile int native_owner_cache_native_union;
+extern volatile int native_owner_cache_selected_device, native_owner_cache_mounted_device;
+extern volatile uint64_t native_owner_cache_dyld_flags;
+extern volatile uintptr_t native_owner_cache_original_root, native_owner_cache_current_root;
 
 #define GCTL 0xc110
 #define GEVNTADRLO 0xc400
@@ -562,15 +578,27 @@ static void handle_setup(void)
 #define RB_ARB_CNFG   0x0c42d000UL
 #define RB_ARB_CHNLS  0x0c500000UL
 #define RB_ARB_OBSRVR 0x0c440000UL
+/* These windows are direct mmio mappings, not the USB controller's u.regs base. */
+static inline uint32_t rb_rd(vm_offset_t base, unsigned off)
+{
+    uint32_t v = *(volatile uint32_t *)(base + off);
+    __asm__ volatile("dmb oshld" ::: "memory");
+    return v;
+}
+static inline void rb_wr(vm_offset_t base, unsigned off, uint32_t v)
+{
+    *(volatile uint32_t *)(base + off) = v;
+    __asm__ volatile("dsb sy" ::: "memory");
+}
 static int rb_spmi_read(vm_offset_t obsrvr, unsigned ch, uint8_t reg, uint8_t *out)
 {
     vm_offset_t c = obsrvr + 0x20UL * ch;
-    wr(c + 0x00, (13u << 27) | (((uint32_t)(reg & 0xff)) << 4) | 0u);
+    rb_wr(c, 0x00, (13u << 27) | (((uint32_t)(reg & 0xff)) << 4) | 0u);
     for (volatile unsigned i = 0; i < 2000000u; ++i) {
-        uint32_t st = rd(c + 0x08);
+        uint32_t st = rb_rd(c, 0x08);
         if (st & 1u) {
             if (st & 6u) return -1;
-            *out = (uint8_t)(rd(c + 0x18) & 0xffu);
+            *out = (uint8_t)(rb_rd(c, 0x18) & 0xffu);
             return 0;
         }
     }
@@ -579,24 +607,50 @@ static int rb_spmi_read(vm_offset_t obsrvr, unsigned ch, uint8_t reg, uint8_t *o
 static int rb_spmi_write(vm_offset_t chnls, unsigned ch, uint8_t reg, uint8_t value)
 {
     vm_offset_t c = chnls + 0x1000UL * ch;
-    wr(c + 0x10, value);
-    wr(c + 0x00, (((uint32_t)(reg & 0xff)) << 4) | 0u);
+    rb_wr(c, 0x10, value);
+    rb_wr(c, 0x00, (((uint32_t)(reg & 0xff)) << 4) | 0u);
     for (volatile unsigned i = 0; i < 2000000u; ++i) {
-        uint32_t st = rd(c + 0x08);
+        uint32_t st = rb_rd(c, 0x08);
         if (st & 1u) return (st & 6u) ? -1 : 0;
     }
     return -1;
 }
+static void rb_psci_system(uint64_t fid)
+{
+    register uint64_t x0 __asm__("x0") = fid;
+    register uint64_t x1 __asm__("x1") = 0;
+    register uint64_t x2 __asm__("x2") = 0;
+    register uint64_t x3 __asm__("x3") = 0;
+    __asm__ volatile("smc #0" : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3)
+                     :: "memory", "x4", "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13",
+                        "x14", "x15", "x16", "x17");
+}
 static void rb_psci_reset(void)
 {
-    register uint64_t x0 __asm__("x0") = 0x84000009ULL; /* PSCI SYSTEM_RESET */
-    __asm__ volatile("smc #0" : "+r"(x0) :: "x1","x2","x3","x4","x5","x6","x7","memory");
-    x0 = 0x84000009ULL;
-    __asm__ volatile("hvc #0" : "+r"(x0) :: "x1","x2","x3","x4","x5","x6","x7","memory");
+    __asm__ volatile("dsb sy" ::: "memory");
+    rb_psci_system(0x84000009ULL); /* PSCI SYSTEM_RESET */
+}
+int native_platform_halt_restart(unsigned int type)
+{
+    /* IOKit/IOPlatformExpert.h: kPEHaltCPU=0, kPERestartCPU=1,
+     * kPEUPSDelayHaltCPU=3, kPEPanicRestartCPU=4,
+     * kPEPanicRestartCPUNoCallouts=9. */
+    if (type == 0 || type == 3) {
+        printf("annibale: PSCI SYSTEM_OFF\n");
+        __asm__ volatile("dsb sy" ::: "memory");
+        rb_psci_system(0x84000008ULL);
+        return -1;
+    }
+    if (type == 1 || type == 4 || type == 9) {
+        printf("annibale: PSCI SYSTEM_RESET\n");
+        rb_psci_reset();
+        return -1;
+    }
+    return -1;
 }
 static void annibale_reboot_to_fastboot(void)
 {
-    vm_offset_t core = ml_io_map(RB_ARB_CORE, 0x3000);
+    vm_offset_t core = ml_io_map(RB_ARB_CORE, 0x4000);
     vm_offset_t cnfg = ml_io_map(RB_ARB_CNFG, 0x4000);
     vm_offset_t chnls = ml_io_map(RB_ARB_CHNLS, 0x10000);
     vm_offset_t obsrvr = ml_io_map(RB_ARB_OBSRVR, 0x80000);
@@ -604,19 +658,19 @@ static void annibale_reboot_to_fastboot(void)
         printf("reboot-fastboot: arbiter mapping failed\n");
         return;
     }
-    uint32_t version = rd(core + 0x000);
-    uint32_t channels = rd(core + 0x004) & 0x7ffu;
+    uint32_t version = rb_rd(core, 0x000);
+    uint32_t channels = rb_rd(core, 0x004) & 0x7ffu;
     if (version < 0x70000000u || !channels || channels > 0xff8u) {
         printf("reboot-fastboot: unsupported arbiter version=%08x channels=%u\n", version, channels);
         return;
     }
     int sdam = -1;
     for (uint32_t n = 0; n < channels; ++n) {
-        uint32_t map = rd(core + 0x2000 + 4u * n);
+        uint32_t map = rb_rd(core, 0x2000 + 4u * n);
         if (!map) continue;
         uint32_t ppid = (map >> 8) & 0xfffu;
         if ((ppid & 0xffu) != 0x71u) continue; /* function 0x71: PMK8550 SDAM */
-        unsigned owner = rd(cnfg + 4u * n) & 7u;
+        unsigned owner = rb_rd(cnfg, 4u * n) & 7u;
         if (sdam < 0 || (ppid == 0x071u && owner == 0u)) sdam = (int)n;
         if (ppid == 0x071u && owner == 0u) break;
     }
@@ -643,6 +697,32 @@ static void annibale_reboot_to_fastboot(void)
     rb_psci_reset();
 }
 
+static void
+t733_dump_paths(void)
+{
+    static const char *const paths[] = {
+        "/sbin/launchd",
+        "/usr/lib/dyld",
+        "/System/Library/Caches/com.apple.dyld",
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e",
+        "/usr/lib/libSystem.B.dylib",
+        "/usr/lib/libSystem.B.dylib.1",
+        "/private/preboot",
+    };
+    for (unsigned i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
+        vnode_t vp = NULLVP;
+        int err = vnode_lookup(paths[i], 0, &vp, vfs_context_current());
+        if (err == 0) {
+            mount_t mp = vnode_mount(vp);
+            printf("T733 PATH: %s -> vp=%p mp=%p fs=%s flags=0x%x\n", paths[i], (void *)vp,
+                   (void *)mp, vfs_statfs(mp) ? vfs_statfs(mp)->f_fstypename : "?", (unsigned)vfs_flags(mp));
+            vnode_put(vp);
+        } else {
+            printf("T733 PATH: %s -> err=%d\n", paths[i], err);
+        }
+    }
+}
+
 static void command_line(void)
 {
     u.command[u.command_n] = 0;
@@ -658,6 +738,17 @@ static void command_line(void)
         printf("T733 USB: recoveries=%llu failures=%llu last_event=%08x failure_event=%08x last_failure=%s DCTL=%08x DSTS=%08x\n",
                u.recovery_attempts, u.failures, u.last_event, u.failure_event,
                u.last_failure ? u.last_failure : "none", rd(DCTL), rd(DSTS));
+        printf("T733 OWNER: stage=%d status=%d mount=%d ro=%d auth=%d recheck=%d union=%d dyld_flags=0x%llx sel=%d mnt=%d orig=%p cur=%p dev=%s\n",
+               native_owner_cache_stage, native_owner_cache_status, native_owner_cache_mount_status,
+               native_owner_cache_readonly, native_owner_cache_authorized, native_owner_cache_root_recheck,
+               native_owner_cache_native_union, (unsigned long long)native_owner_cache_dyld_flags,
+               native_owner_cache_selected_device, native_owner_cache_mounted_device,
+               (void *)native_owner_cache_original_root, (void *)native_owner_cache_current_root,
+               "n/a");
+        printf("T733 CS4K: full=%lu pages=%lu ready=%lu bad=%lu bytes=%llu read=%llu hash=%llu\n",
+               cs_native4k_full_blocks, cs_native4k_page_checks, cs_native4k_ready_blobs,
+               cs_validate_page_bad_hash, (unsigned long long)cs_native4k_bytes,
+               (unsigned long long)cs_native4k_read_ticks, (unsigned long long)cs_native4k_hash_ticks);
         ufs_requested = true;
         gpio_requested = true;
         dvfs_requested = true;
@@ -695,10 +786,16 @@ static void command_line(void)
         }
         u.cursor = 0;
         printf("T733 DEBUG: replay retained RAM log\n");
+    } else if (!strcmp(u.command, "paths")) {
+        t733_dump_paths();
     } else if (!strcmp(u.command, "reboot-fastboot")) {
         printf("T733 DEBUG: reboot-fastboot requested\n");
         annibale_reboot_to_fastboot();
-        printf("T733 DEBUG: reboot-fastboot did not reset\n");
+        printf("T733 DEBUG: reboot-fastboot did not reset; trying PSCI\n");
+        rb_psci_reset();
+    } else if (!strcmp(u.command, "reboot-now")) {
+        printf("T733 DEBUG: reboot-now (PSCI reset)\n");
+        rb_psci_reset();
     } else if (u.command_n) {
         printf("T733 DEBUG: commands help status ping replay reboot-fastboot tasks [process-name] cpus ufs gpio dvfs display gpu network\n");
         printf("T733 DEBUG: GPU capture gpu-profile-start gpu-profile-stop gpu-profile\n");
@@ -1438,6 +1535,9 @@ void native_usb_debug_start(void)
 {
     static bool attempted;
     int enabled = 0;
+    /* AppleARMWatchdogTimer installs a hook earlier that leaves halt/restart pending.
+     * Our PSCI conduit is known to work on this board, so own the pointer here. */
+    PE_halt_restart = native_platform_halt_restart;
     PE_parse_boot_argn("native-usb-debug", &enabled, sizeof(enabled));
     if (enabled != 1 || attempted) {
         return;
@@ -1579,9 +1679,34 @@ void native_usb_net_start(void) {}
 void native_usb_net_dump_stats(void) {}
 void native_boot_log_panic(const char *m, unsigned long c) { (void)m; (void)c; }
 
+extern void native_task_dump_threads(task_t task, int pid, const char *label);
+
+#define T733_MAX_MATCH 8
+static pid_t t733_match_pids[T733_MAX_MATCH];
+static unsigned t733_match_count;
+static int t733_tasks_collect(proc_t p, void *arg)
+{
+    const char *filter = (const char *)arg;
+    if (!filter || !*filter) {
+        printf("T733 PROC: pid=%d ppid=%d stat=%d name=%.20s\n", p->p_pid, p->p_ppid, p->p_stat, p->p_name);
+    } else if (strncmp(p->p_name, filter, strlen(filter)) == 0) {
+        if (t733_match_count < T733_MAX_MATCH) t733_match_pids[t733_match_count++] = p->p_pid;
+    }
+    return PROC_RETURNED;
+}
 void native_usb_tasks_snapshot(const char *process_name)
 {
-    (void)process_name;
-    printf("NativeUsbDebug: task snapshot unavailable\n");
+    t733_match_count = 0;
+    proc_iterate(PROC_ALLPROCLIST | PROC_NOWAITTRANS, t733_tasks_collect, (void *)process_name, NULL, NULL);
+    if (process_name && *process_name) {
+        if (!t733_match_count) printf("T733 TASKS: %s not found\n", process_name);
+        for (unsigned i = 0; i < t733_match_count; i++) {
+            proc_t p = proc_find(t733_match_pids[i]);
+            if (!p) continue;
+            printf("T733 TASKS: process %d %s\n", p->p_pid, p->p_name);
+            native_task_dump_threads(proc_task(p), p->p_pid, p->p_name);
+            proc_rele(p);
+        }
+    }
 }
 #endif

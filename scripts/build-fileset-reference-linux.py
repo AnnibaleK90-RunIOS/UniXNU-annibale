@@ -26,5 +26,9 @@ overrides = (f'MEMORY_SIZE={pages} SYSCTL_HW_PHYSICALCPU={cpus} '
              f'HOST_CC={clt}/bin/xnu-host-cc MIGCOM={clt}/libexec/migcom '
              'TIGHTBEAMC=tightbeamc-not-supported')
 flags = os.environ.get('MAKEFLAGS', '').strip()
+if '--lto' in sys.argv[1:]:
+    wrapper = Path(__file__).resolve().with_name('ld-lto-wrapper.sh')
+    if wrapper.is_file() and 'LD=' not in flags.split():
+        flags = f'{flags} LD={wrapper}'.strip()
 os.environ['MAKEFLAGS'] = f'{flags} {overrides}'.strip()
 os.execv(sys.executable, args)

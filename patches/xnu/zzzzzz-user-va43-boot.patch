@@ -1,0 +1,175 @@
+--- a/pexpert/pexpert/arm64/BCM2837.h
++++ b/pexpert/pexpert/arm64/BCM2837.h
+@@ -20,9 +20,10 @@
+ #define __ARM_DEBUG__             7
+ #define __ARM64_PMAP_SUBPAGE_L1__ 1
+ 
+-/* iOS 27 userland uses 43-bit user VAs. Keep the boot-time 38-bit T0SZ so
+- * start.s's 3-level V=P bootstrap tables stay valid; switch a CPU's T0SZ to
+- * 21 when it activates a user pmap (pmap_set). */
++/* iOS 27 userland uses 43-bit user VAs (PAC field starts at bit 43, matching
++ * libobjc's ISA mask). The kernel keeps its 38-bit TTBR1 layout. T0SZ=21 and
++ * T1SZ=26 are programmed from boot so kernel pointer authentication stays
++ * consistent; TTBR0 therefore uses a four-level bootstrap table. */
+ #if !(defined(XNU_ARM64_16K_PAGES) && XNU_ARM64_16K_PAGES)
+ #define ARM_PARAMETERIZED_PMAP 1
+ #define XNU_USER_VA43 1
+--- a/osfmk/arm/pmap/pmap.c
++++ b/osfmk/arm/pmap/pmap.c
+@@ -313,12 +313,12 @@
+ 	.pta_va_valid_mask = ARM_PTE_T0_REGION_MASK(TCR_EL1_4KB),
+ };
+ 
+-#if defined(XNU_USER_VA43) && XNU_USER_VA43
+-/* User address space is 43-bit (TCR_EL1.T0SZ=21 at runtime): four levels.
+- * Its PAC field starts at bit 43, matching iOS 27 libobjc's ISA mask. */
+-const struct page_table_attr pmap_pt_attr_4k_user = {
++#if defined(XNU_USER_VA43) && XNU_USER_VA43 && !__ARM_16K_PG__
++/* TTBR1 keeps the 38-bit kernel layout (T1SZ=26). TTBR0 uses the 43-bit
++ * four-level user layout provided by pmap_pt_attr_4k (T0SZ=21). */
++static const struct page_table_attr pmap_pt_attr_4k_kernel = {
+ 	.pta_level_info = pmap_table_level_info_4k,
+-	.pta_root_level = PMAP_TT_L0_LEVEL,
++	.pta_root_level = PMAP_TT_L1_LEVEL,
+ 	.pta_commpage_level = PMAP_TT_L1_LEVEL,
+ 	.pta_max_level = PMAP_TT_L3_LEVEL,
+ 	.pta_ops = &native_pt_ops,
+@@ -331,7 +331,7 @@
+ 	.pta_page_size = 4096,
+ 	.pta_pagezero_size = 4096,
+ 	.pta_page_shift = 12,
+-	.pta_va_valid_mask = ARM_PTE_REGION_MASK(21),
++	.pta_va_valid_mask = ARM_PTE_T1_REGION_MASK(TCR_EL1_4KB),
+ };
+ #endif
+ 
+@@ -2338,6 +2338,9 @@
+ #if ARM_PARAMETERIZED_PMAP
+ 	kernel_pmap->pmap_pt_attr = native_pt_attr;
+ #endif /* ARM_PARAMETERIZED_PMAP */
++#if defined(XNU_USER_VA43) && XNU_USER_VA43 && !__ARM_16K_PG__
++	kernel_pmap->pmap_pt_attr = &pmap_pt_attr_4k_kernel;
++#endif
+ #if defined(XNU_ARM64_16K_PAGES) && XNU_ARM64_16K_PAGES
+ 	kernel_pmap->pmap_pt_attr = &bcm2837_16k_kernel_pt_attr;
+ #endif
+@@ -3139,11 +3142,8 @@
+ 	p->type = PMAP_TYPE_USER;
+ 
+ #if ARM_PARAMETERIZED_PMAP
+-	/* Default to the native pt_attr */
++	/* Default to the native (TTBR0) pt_attr */
+ 	p->pmap_pt_attr = native_pt_attr;
+-#if defined(XNU_USER_VA43) && XNU_USER_VA43
+-	p->pmap_pt_attr = &pmap_pt_attr_4k_user;
+-#endif
+ #endif /* ARM_PARAMETERIZED_PMAP */
+ #if __ARM_MIXED_PAGE_SIZE__
+ 	if (flags & PMAP_CREATE_FORCE_4K_PAGES) {
+@@ -8024,18 +8024,6 @@
+ 	}
+ #endif /* __ARM_MIXED_PAGE_SIZE__ */
+ 
+-
+-#if defined(XNU_USER_VA43) && XNU_USER_VA43 && !__ARM_16K_PG__
+-	if (pmap != kernel_pmap) {
+-		uint64_t tcr;
+-		__asm__ volatile ("mrs %0, tcr_el1" : "=r" (tcr));
+-		uint64_t wanted = (tcr & ~TCR_T0SZ_MASK) | 21ULL;
+-		if (wanted != tcr) {
+-			__asm__ volatile ("msr tcr_el1, %0" :: "r" (wanted) : "memory");
+-			__asm__ volatile ("isb");
+-		}
+-	}
+-#endif
+ 	if (pmap != kernel_pmap) {
+ 		set_mmu_ttb((pmap->ttep & TTBR_BADDR_MASK) | (((uint64_t)pmap->hw_asid) << TTBR_ASID_SHIFT));
+ 	} else if (!pmap_user_ttb_is_clear()) {
+--- a/osfmk/arm64/proc_reg.h
++++ b/osfmk/arm64/proc_reg.h
+@@ -1124,6 +1124,19 @@
+ #else /* HAS_ARM_INDEPENDENT_TNSZ */
+ #define T1SZ_BOOT T0SZ_BOOT
+ #endif /* HAS_ARM_INDEPENDENT_TNSZ */
++
++#if defined(XNU_USER_VA43) && XNU_USER_VA43 && !__ARM_16K_PG__
++/*
++ * iOS 27 arm64e uses a 43-bit user address space (T0SZ=21) while the kernel
++ * remains in the 38-bit TTBR1 layout (T1SZ=26). Both values must be fixed
++ * from boot: arm64e data-pointer PAC uses the configured VA size, so changing
++ * T0SZ after kernel objects have been signed would invalidate their PACs.
++ */
++#undef T0SZ_BOOT
++#undef T1SZ_BOOT
++#define T0SZ_BOOT 21ULL
++#define T1SZ_BOOT 26ULL
++#endif
+ 
+ #if __ARM_42BIT_PA_SPACE__
+ #define TCR_IPS_VALUE TCR_IPS_42BITS
+--- a/osfmk/arm64/start.s
++++ b/osfmk/arm64/start.s
+@@ -618,10 +618,30 @@
+ 	 * BOOTSTRAP_TABLE_SIZE. For a 2G 4k page device, assuming the worst-case
+ 	 * slide, we need 1xL1 and up to 3xL2 pages (1GB mapped per L1 entry), so
+ 	 * 8 total pages for V=P and KVA.
+-	 */
++	 *
++	 * With 43-bit user VAs (T0SZ=21), TTBR0 needs an L0 root above the V=P
++	 * L1 table. TTBR1 stays a 3-level L1 root because T1SZ=26.
++	 */
++#if defined(XNU_USER_VA43) && XNU_USER_VA43
++	mov		x1, x25					// V=P L0 root
++	add		x3, x1, PGBYTES				// V=P L1 page
++	add		x27, x3, PGBYTES			// KVA L1 page
++	mov		x2, x27					// free mem pointer
++
++	/* L0 entry for the V=P base (index from bits 42:39) -> V=P L1 page */
++	lsr		x6, x0, #(ARM_TT_L0_SHIFT)
++	and		x6, x6, #0x1ff
++	lsl		x6, x6, #(TTE_SHIFT)
++	add		x6, x1, x6
++	mov		x7, #(ARM_TTE_BOOT_TABLE)
++	and		x8, x3, #(ARM_TTE_TABLE_MASK)
++	orr		x7, x7, x8
++	str		x7, [x6]
++#else
+ 	mov		x1, x25
+ 	add		x3, x1, PGBYTES
+ 	mov		x2, x3
++#endif
+ 
+ 	/*
+ 	 * Setup the V=P bootstrap mapping
+@@ -629,11 +649,19 @@
+ 	 */
+ 	lsr		x5,  x24, #(ARM_TT_L2_SHIFT)
+ 	/* create_bootstrap_mapping(vbase, pbase, num_ents, L1 table, freeptr) */
++#if defined(XNU_USER_VA43) && XNU_USER_VA43
++	create_bootstrap_mapping x0,  x4,  x5, x3, x2, x6, x10, x11, x12, x13
++#else
+ 	create_bootstrap_mapping x0,  x4,  x5, x1, x2, x6, x10, x11, x12, x13
++#endif
+ 
+ 	/* Setup the KVA bootstrap mapping */
+ 	lsr		x5,  x24, #(ARM_TT_L2_SHIFT)
++#if defined(XNU_USER_VA43) && XNU_USER_VA43
++	create_bootstrap_mapping x14, x15, x5, x27, x2, x9, x10, x11, x12, x13
++#else
+ 	create_bootstrap_mapping x14, x15, x5, x3, x2, x9, x10, x11, x12, x13
++#endif
+ 
+ 	b Lbootstrap_tables_ready
+ Lbootstrap_tables_exhausted:
+@@ -689,7 +717,11 @@
+ 	mov		x19, lr
+ 	bl		EXT(set_mmu_ttb)
+ 	mov		lr, x19
++#if defined(XNU_USER_VA43) && XNU_USER_VA43
++	add		x0, x25, #(PGBYTES * 2)		// KVA L1 follows V=P L0+L1
++#else
+ 	add		x0, x25, PGBYTES
++#endif
+ 	and		x0, x0, #(TTBR_BADDR_MASK)
+ 	MSR_TTBR1_EL1_X0
+ 

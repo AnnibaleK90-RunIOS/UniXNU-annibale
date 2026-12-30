@@ -38,15 +38,17 @@ archives = [
   "build-libpthread-kernel.py",
   "device:scripts/build-native-ufs.py",
   "device:scripts/build-native-usb-debug.py",
-  "device:scripts/build-fileset-reference-linux.py",
+  "device:scripts/build-annibale-keystore.py",
+  "device:scripts/build-fileset-reference-linux.py --lto",
 ]
 config_fragments = ["arch:configs/common.config", "soc:configs/sm8750.config", "os:configs/ios.config"]
 patch_series = ["arch:patches/xnu/series", "device:patches/xnu/soc-series", "os:patches/xnu/series", "device:patches/xnu/series"]
 
 [kernel.prelink]
 # iOS 27.2.1 (24B156): the OS profile pins the iPhone18,2/V54AP prelink roots and AMFI
-# early_security_init. The 24B156 map still leaves 668 kext-facing references unresolved
-# for this minimal annibale kernel, so the bring-up image keeps --allow-missing.
+# early_security_init. The RELEASE-LTO reference leaves 52 stubbed sites (40 unique old
+# functions) for this minimal annibale kernel, so bring-up still keeps --allow-missing
+# until those functions are reviewed and strict prelink reaches 0 unresolved.
 extra_args = ["--fileset-reference", "build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf", "--fileset-no-reference-order", "--allow-missing"]
 
 [device_tree]
@@ -74,13 +76,17 @@ ENABLE_SECUREBOOT = "0"
 
 [payload]
 volume = "UNIXNUAN"
-# The K90 iOS slot (boot_b) is 96 MiB; 92 MiB payload plus the 3 MiB UEFI fits on paper.
-size_mib = 92
+# K90 boot_b is 96 MiB; the packaged boot.img is compressed. The FAT
+# payload holds kernel + trust cache + Data seed (DBRDISK1) before compression.
+size_mib = 132
 loader = "firmware"
 title = "UniXNU · annibale"
+# 24B156 StaticTrustCache + Cryptex1,SystemTrustCache + Cryptex1,AppTrustCache
+# bundled byte-for-byte by scripts/bundle-ipsw-trust.py.
+trust_cache_sha256 = ["a594ffa27f5bf71b9026ff25bc26afe93ff35474499a15f15f553f31dabf84be"]
 # 4 KiB CPU pages + native-4k-block-split.patch need the contiguous-hint path
 # disabled, or arm_vm_prot_finalize() asserts at arm_vm_init.c:1109.
-kernel_args = ["-v", "use_contiguous_hint=0", "iokit_iomd_setownership_enabled=0", "native-ufs-root=1", "native-ufs-allow-unverified=1", "native-ufs-diagnostics=1", "native-ufs-root-uuid=2913A3C9-CACD-44DB-A47E-90F19C3610A5", "native-usb-debug=1", "native-usb-debug-watchdog=15"]
+kernel_args = ["-v", "kernel_stack_pages=6", "use_contiguous_hint=0", "iokit_iomd_setownership_enabled=0", "native-ufs-root=1", "native-ufs-allow-unverified=1", "native-ufs-diagnostics=1", "native-ufs-root-uuid=2913A3C9-CACD-44DB-A47E-90F19C3610A5", "native-usb-debug=1", "aks=1", "aks-sls=3", "smp=1", "armcpu-spi-ipi=1", "armcpu-self-ipi=1", "-apfs_shared_datavolume"]
 panic_screen = true
 timeout = 5
 shutdown = false
@@ -98,6 +104,9 @@ trust_components = ["StaticTrustCache", "Cryptex1,SystemTrustCache", "Cryptex1,A
 
 [payload.adt]
 root_match_volume_uuid = "2913A3C9-CACD-44DB-A47E-90F19C3610A5"
+# Data seed is a DBRDISK1 packed APFS container; the loader publishes it as
+# /chosen/memory-map/PackedRAMDisk for NativeRamBlock.
+packed_data_ramdisk = true
 # iOS 27.2.1 24B156, iPhone18,2 (V54AP) BuildIdentity.
 chip_id = "0x8150"
 unique_chip_id = "required"
