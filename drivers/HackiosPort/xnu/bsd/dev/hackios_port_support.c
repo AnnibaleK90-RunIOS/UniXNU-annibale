@@ -21,6 +21,7 @@
 #include <sys/annibale_input.h>
 #include <sys/annibale_spmi_adc5.h>
 #include <sys/annibale_jpeg.h>
+#include "annibale/annibale_qtee.h"
 
 extern int vprintf(const char *fmt, va_list ap);
 
@@ -435,3 +436,14 @@ void annibale_ufs_init(void) { }
 void annibale_bt_probe_init(void) { }
 void annibale_virtio_input_init(void) { }
 void loader_return_by_gesture(void) { printf("hackios-port: exit gesture ignored\n"); }
+
+enum annibale_qtee_nfc_owner
+annibale_qtee_nfc_secure_check(struct annibale_qtee_nfc_result *res_out)
+{
+	if (res_out != NULL) {
+		memset(res_out, 0, sizeof(*res_out));
+		res_out->owner = ANNIBALE_QTEE_NFC_UNKNOWN;
+		res_out->transport_err = -1;
+	}
+	return ANNIBALE_QTEE_NFC_UNKNOWN;
+}
