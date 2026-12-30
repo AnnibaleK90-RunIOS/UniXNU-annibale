@@ -33,7 +33,7 @@ for header in (overlay / 'bsd/sys').glob('annibale_*.h'):
 for src in (overlay / 'iokit/Kernel').glob('Mini*'):
     if src.suffix in ('.cpp', '.h', '.inc'):
         shutil.copy2(src, work / 'iokit/Kernel' / src.name)
-for name in ('AnnibaleGPU.cpp', 'AnnibaleGPUMemory.inc', 'AnnibaleGPUSubmit.inc', 'AnnibaleGPUWait.inc'):
+for name in ('AnnibaleGPU.cpp', 'AnnibaleGPUMemory.inc', 'AnnibaleGPUSubmit.inc', 'AnnibaleGPUWait.inc', 'AnnibaleSMC.cpp', 'AnnibaleSPU.cpp', 'AnnibaleBattery.cpp', 'AnnibaleNVRAM.cpp'):
     shutil.copy2(overlay / 'iokit/Kernel' / name, work / 'iokit/Kernel' / name)
 shutil.copy2(overlay / 'bsd/dev/hackios_port_support.c', work / 'bsd/dev/hackios_port_support.c')
 shutil.copy2(overlay / 'iokit/Kernel/hackios_port_boot.cpp', work / 'iokit/Kernel/hackios_port_boot.cpp')
@@ -47,7 +47,7 @@ ADRENO8 = [
 IOKIT = [
     'MiniIOSurface.cpp', 'MiniM2Scaler.cpp', 'MiniAppleJPEG.cpp',
     'MiniIOMobileFramebuffer.cpp', 'MiniAppleARMBacklight.cpp', 'AnnibaleGPU.cpp',
-    'hackios_port_boot.cpp',
+    'hackios_port_boot.cpp', 'AnnibaleSMC.cpp', 'AnnibaleBattery.cpp',
 ]
 
 

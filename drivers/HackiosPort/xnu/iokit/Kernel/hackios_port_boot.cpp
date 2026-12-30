@@ -13,6 +13,8 @@
  *   hackios_haptic=1   annibale_haptic_init()
  *   hackios_torch=1    annibale_torch_init()
  *   hackios_fp=1       annibale_fp_init() (also needs mesa=1)
+ *   hackios_smc=1      AnnibaleSMCStart() (AppleSMC service)
+ *   hackios_battery=1  AnnibaleBatteryStart() (IOPMPowerSource service)
  */
 #include <IOKit/IOService.h>
 #include <IOKit/IOLib.h>
@@ -26,12 +28,14 @@ extern "C" void annibale_nfc_init(void);
 extern "C" void annibale_haptic_init(void);
 extern "C" void annibale_torch_init(void);
 extern "C" void annibale_fp_init(void);
+extern "C" bool AnnibaleSMCStart(void);
+extern "C" bool AnnibaleBatteryStart(void);
 
 extern "C" void
 hackios_port_boot(void)
 {
     static bool booted = false;
-    uint32_t master = 0, gpu = 0, display = 0, input = 0, buttons = 0, nfc = 0, haptic = 0, torch = 0, fp = 0;
+    uint32_t master = 0, gpu = 0, display = 0, input = 0, buttons = 0, nfc = 0, haptic = 0, torch = 0, fp = 0, smc = 0, battery = 0;
     IOService *root;
 
     if (booted) {
@@ -47,10 +51,12 @@ hackios_port_boot(void)
     (void)PE_parse_boot_argn("hackios_haptic", &haptic, sizeof(haptic));
     (void)PE_parse_boot_argn("hackios_torch", &torch, sizeof(torch));
     (void)PE_parse_boot_argn("hackios_fp", &fp, sizeof(fp));
+    (void)PE_parse_boot_argn("hackios_smc", &smc, sizeof(smc));
+    (void)PE_parse_boot_argn("hackios_battery", &battery, sizeof(battery));
     if (master != 0) {
         gpu = display = 1;
     }
-    if (gpu == 0 && display == 0 && input == 0 && buttons == 0 && nfc == 0 && haptic == 0 && torch == 0 && fp == 0) {
+    if (gpu == 0 && display == 0 && input == 0 && buttons == 0 && nfc == 0 && haptic == 0 && torch == 0 && fp == 0 && smc == 0 && battery == 0) {
         IOLog("HackiosPort: compiled in, inert (add hackios_port=1 or hackios_gpu=1 / hackios_display=1)\n");
         return;
     }
@@ -83,5 +89,15 @@ hackios_port_boot(void)
     }
     if (fp != 0) {
         annibale_fp_init();
+    }
+    if (smc != 0) {
+        if (!AnnibaleSMCStart()) {
+            IOLog("HackiosPort: AppleSMC start failed\n");
+        }
+    }
+    if (battery != 0) {
+        if (!AnnibaleBatteryStart()) {
+            IOLog("HackiosPort: AnnibaleBattery start failed\n");
+        }
     }
 }

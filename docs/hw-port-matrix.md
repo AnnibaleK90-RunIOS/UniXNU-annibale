@@ -19,7 +19,7 @@
 | P2 | 基带/IPA | `annibale_modem*.c`、`annibale_ipa*.c`、`annibale_qmi.c`、`annibale_qrtr.c`、`AnnibaleBaseband*.cpp` | 参考 `QcomBaseband`/`QcomSdx70Baseband` | SMEM/QRTR/IPA/SMMU/PMIC | planned |
 | P2 | 相机/视频/JPEG | `annibale_camera*.c`、`annibale_iris*.c`、`annibale_jpeg_dev.inc`、`annibale_torch.c`、`MiniAppleJPEG.cpp` | `annibale_torch.c` | ADSP、SMMU、相机时钟/GPIO | ported-build（手电 `/dev/annibale-torch`、flash 0x18/0x7、通道 617 已上机；相机/Iris/JPEG 待接） |
 | P2 | 传感器/NFC/指纹 | `annibale_sensors.c`、`annibale_nfc.c`、`annibale_fp*.c`、`annibale_goodix.c` 指纹部分 | `annibale_nfc.c`、`annibale_sensors.c`、`annibale_fp.c` | SPMI/GPIO/I2C、SPU、QRTR | device-verified（NFC 节点；sensors `/dev/annibale-sensors`，GLS6151 0x31/SE12/GPIO16-17、STK6A2X 0x47/SE10/GPIO8-9 探测通过；指纹 `/dev/annibale-fp` 已注册（mesa=1），QSEE/生物识别为桩） |
-| P2 | 系统安全/杂项 | `annibale_guard.c`、`annibale_image.c`、`AnnibaleNVRAM.cpp`、`AnnibaleSMC.cpp`、`AnnibaleSPU.cpp` | 设备本地组件 | KeyStore/AMFI | planned |
+| P2 | 系统安全/杂项 | `annibale_guard.c`、`annibale_image.c`、`AnnibaleNVRAM.cpp`、`AnnibaleSMC.cpp`、`AnnibaleSPU.cpp` | `AnnibaleSMC.cpp`、`AnnibaleBattery.cpp`、`AnnibaleSPU.cpp`、`AnnibaleNVRAM.cpp` | KeyStore/AMFI | ported-build（AppleSMC 已发布；AnnibaleBattery 已链接并可启动；SPU/NVRAM 已链接，SPU 启动为桩） |
 
 ## 统一实现约定
 

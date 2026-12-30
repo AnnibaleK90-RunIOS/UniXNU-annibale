@@ -378,15 +378,6 @@ __udivti3(__uint128_t numerator, __uint128_t denominator)
 	return quotient;
 }
 
-/* AnnibaleBattery.cpp publishes these readings through IOKit; the state
- * machine is already ported, the service layer comes with the battery port. */
-void
-AnnibaleBatteryReport(const void *state, unsigned size)
-{
-	(void)state;
-	(void)size;
-}
-
 uint64_t
 annibale_rest_deadline(uint32_t ms, uint32_t off_ms)
 {
@@ -538,3 +529,5 @@ void annibale_qtee_compat_close(struct annibale_qtee_compat_app *app) { (void)ap
 int annibale_qtee_vfs_load_apfs(void) { return -1; }
 int annibale_qtee_vfs_flush_apfs(void) { return -1; }
 bool annibale_qtee_vfs_has_bge_bins(void) { return false; }
+
+bool AnnibaleSPUStart(void) { return false; }
