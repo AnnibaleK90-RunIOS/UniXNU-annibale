@@ -447,3 +447,5 @@ annibale_qtee_nfc_secure_check(struct annibale_qtee_nfc_result *res_out)
 	}
 	return ANNIBALE_QTEE_NFC_UNKNOWN;
 }
+
+void MiniAHSFirmwareReadyNotifierStart(void) { }

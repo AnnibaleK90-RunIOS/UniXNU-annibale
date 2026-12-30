@@ -10,6 +10,7 @@
  *   hackios_input=1    annibale_input_init() (also needs touchscreen=2)
  *   hackios_buttons=1  annibale_buttons_init() (also needs buttons=1)
  *   hackios_nfc=1      annibale_nfc_init() (also needs nfc=1)
+ *   hackios_haptic=1   annibale_haptic_init()
  */
 #include <IOKit/IOService.h>
 #include <IOKit/IOLib.h>
@@ -20,12 +21,13 @@ extern "C" void adreno8_init(void);
 extern "C" void annibale_input_init(void);
 extern "C" void annibale_buttons_init(void);
 extern "C" void annibale_nfc_init(void);
+extern "C" void annibale_haptic_init(void);
 
 extern "C" void
 hackios_port_boot(void)
 {
     static bool booted = false;
-    uint32_t master = 0, gpu = 0, display = 0, input = 0, buttons = 0, nfc = 0;
+    uint32_t master = 0, gpu = 0, display = 0, input = 0, buttons = 0, nfc = 0, haptic = 0;
     IOService *root;
 
     if (booted) {
@@ -38,10 +40,11 @@ hackios_port_boot(void)
     (void)PE_parse_boot_argn("hackios_input", &input, sizeof(input));
     (void)PE_parse_boot_argn("hackios_buttons", &buttons, sizeof(buttons));
     (void)PE_parse_boot_argn("hackios_nfc", &nfc, sizeof(nfc));
+    (void)PE_parse_boot_argn("hackios_haptic", &haptic, sizeof(haptic));
     if (master != 0) {
         gpu = display = 1;
     }
-    if (gpu == 0 && display == 0 && input == 0 && buttons == 0 && nfc == 0) {
+    if (gpu == 0 && display == 0 && input == 0 && buttons == 0 && nfc == 0 && haptic == 0) {
         IOLog("HackiosPort: compiled in, inert (add hackios_port=1 or hackios_gpu=1 / hackios_display=1)\n");
         return;
     }
@@ -65,5 +68,8 @@ hackios_port_boot(void)
     }
     if (nfc != 0) {
         annibale_nfc_init();
+    }
+    if (haptic != 0) {
+        annibale_haptic_init();
     }
 }
