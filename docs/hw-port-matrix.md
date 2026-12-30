@@ -17,7 +17,7 @@
 | P1 | 蓝牙 | `annibale_bt*.c`、`AnnibaleBT.cpp` | 参考 `QcaBluetooth` | UART/GENI、SMEM/QRTR | planned |
 | P1 | 音频/ADSP | `annibale_adsp*.c`、`annibale_audio*.c`、`annibale_mic.c` | 参考 `NativeIOA2Audio` | ADSP/GLINK/IPCC/SMMU | planned |
 | P2 | 基带/IPA | `annibale_modem*.c`、`annibale_ipa*.c`、`annibale_qmi.c`、`annibale_qrtr.c`、`AnnibaleBaseband*.cpp` | 参考 `QcomBaseband`/`QcomSdx70Baseband` | SMEM/QRTR/IPA/SMMU/PMIC | planned |
-| P2 | 相机/视频/JPEG | `annibale_camera*.c`、`annibale_iris*.c`、`annibale_jpeg_dev.inc`、`MiniAppleJPEG.cpp` | 参考 `QcomIris` | ADSP、SMMU、相机时钟/GPIO | planned |
+| P2 | 相机/视频/JPEG | `annibale_camera*.c`、`annibale_iris*.c`、`annibale_jpeg_dev.inc`、`annibale_torch.c`、`MiniAppleJPEG.cpp` | `annibale_torch.c` | ADSP、SMMU、相机时钟/GPIO | ported-build（手电 `/dev/annibale-torch`、flash 0x18/0x7、通道 617 已上机；相机/Iris/JPEG 待接） |
 | P2 | 传感器/NFC/指纹 | `annibale_sensors.c`、`annibale_nfc.c`、`annibale_fp*.c`、`annibale_goodix.c` 指纹部分 | `annibale_nfc.c` | SPMI/GPIO/I2C | device-verified（NFC `/dev/annibale-nfc` 已注册；控制器/传感器/指纹待接） |
 | P2 | 系统安全/杂项 | `annibale_guard.c`、`annibale_image.c`、`AnnibaleNVRAM.cpp`、`AnnibaleSMC.cpp`、`AnnibaleSPU.cpp` | 设备本地组件 | KeyStore/AMFI | planned |
 

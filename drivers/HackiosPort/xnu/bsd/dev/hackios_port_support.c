@@ -449,3 +449,5 @@ annibale_qtee_nfc_secure_check(struct annibale_qtee_nfc_result *res_out)
 }
 
 void MiniAHSFirmwareReadyNotifierStart(void) { }
+
+void annibale_sensors_init(void) { }
