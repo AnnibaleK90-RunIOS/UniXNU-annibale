@@ -406,12 +406,6 @@ loader_return_quiescing(void)
 /* Input/touch path: these parts of the HackiOS tree (cpufreq, fingerprint,
  * USB, Wi-Fi, storage, bt probe, virtio input) are ported in later stages. */
 void annibale_cpufreq_touch(void) { }
-bool annibale_fp_lock_target(void) { return false; }
-void annibale_fp_notify_touch(uint32_t type, uint32_t finger, uint32_t x_norm, uint32_t y_norm)
-{
-	(void)type; (void)finger; (void)x_norm; (void)y_norm;
-}
-bool annibale_fp_wake_enabled(void) { return false; }
 bool annibale_panel_is_off(void) { return false; }
 void annibale_touch_stacks(void) { }
 bool annibale_usb_host_attached(uint32_t *link) { (void)link; return false; }
@@ -439,8 +433,47 @@ annibale_qtee_nfc_secure_check(struct annibale_qtee_nfc_result *res_out)
 void MiniAHSFirmwareReadyNotifierStart(void) { }
 
 
-const struct annibale_qrtr_ops annibale_qrtr = { 0 };
+static struct annibale_qrtr_port *
+qrtr_stub_open(annibale_qrtr_receive_t receive, annibale_qrtr_server_t server, void *context)
+{
+	(void)receive; (void)server; (void)context;
+	return NULL;
+}
+static int
+qrtr_stub_send(struct annibale_qrtr_port *port, uint32_t node, uint32_t to_port, const void *data, size_t length)
+{
+	(void)port; (void)node; (void)to_port; (void)data; (void)length;
+	return ENXIO;
+}
+static int
+qrtr_stub_lookup(struct annibale_qrtr_port *port, uint32_t service, uint32_t version, uint32_t instance)
+{
+	(void)port; (void)service; (void)version; (void)instance;
+	return ENXIO;
+}
+static void
+qrtr_stub_close(struct annibale_qrtr_port *port) { (void)port; }
+
+const struct annibale_qrtr_ops annibale_qrtr = {
+	.open = qrtr_stub_open,
+	.send = qrtr_stub_send,
+	.lookup = qrtr_stub_lookup,
+	.close = qrtr_stub_close,
+};
 void annibale_qrtr_fresh(void) { }
+void annibale_qrtr_attach(int (*send)(const void *data, uint32_t length)) { (void)send; }
+void annibale_qrtr_input(const void *data, uint32_t length) { (void)data; (void)length; }
+uint64_t annibale_qrtr_mpss_server_find(uint32_t service, uint32_t *node, uint32_t *port)
+{
+	(void)service;
+	if (node != NULL) *node = 0;
+	if (port != NULL) *port = 0;
+	return 0;
+}
+void annibale_qrtr_counts(struct annibale_qrtr_counts *counts)
+{
+	if (counts != NULL) memset(counts, 0, sizeof(*counts));
+}
 void annibale_rest(uint32_t ms, uint32_t off_ms)
 {
 	(void)off_ms;
@@ -476,3 +509,32 @@ int ufshc_read_case_temp(int32_t *deci_c_out, uint64_t *captured_at_out,
 	if (flags_out != NULL) *flags_out = 0;
 	return -1;
 }
+
+/* Fingerprint / QTEE compatibility layer, ported with the qtee driver later. */
+void annibale_cpufreq_fingerprint(bool active) { (void)active; }
+bool MiniAppleKeyStoreArmBioUnlock(uint32_t ttl_sec) { (void)ttl_sec; return false; }
+void MiniAppleKeyStoreDropBioUnlock(void) { }
+bool MiniAppleCredentialManagerGrantBiometry(const uint8_t *ext_buf, size_t ext_len)
+{
+	(void)ext_buf; (void)ext_len; return false;
+}
+void MiniAppleCredentialManagerClearAllBiometry(void) { }
+int annibale_qtee_compat_open_builtin(const char *app_name, struct annibale_qtee_compat_app *app_out)
+{
+	(void)app_name; if (app_out != NULL) memset(app_out, 0, sizeof(*app_out)); return -1;
+}
+void annibale_qtee_reserve_fp_firmware(void) { }
+int annibale_qtee_compat_open_split_fw(const char *fw_base, const char *app_name,
+    struct annibale_qtee_compat_app *app_out)
+{
+	(void)fw_base; (void)app_name; if (app_out != NULL) memset(app_out, 0, sizeof(*app_out)); return -1;
+}
+int annibale_qtee_compat_send(const struct annibale_qtee_compat_app *app,
+    const void *req, size_t req_len, void *rsp, size_t rsp_len)
+{
+	(void)app; (void)req; (void)req_len; (void)rsp; (void)rsp_len; return -1;
+}
+void annibale_qtee_compat_close(struct annibale_qtee_compat_app *app) { (void)app; }
+int annibale_qtee_vfs_load_apfs(void) { return -1; }
+int annibale_qtee_vfs_flush_apfs(void) { return -1; }
+bool annibale_qtee_vfs_has_bge_bins(void) { return false; }
