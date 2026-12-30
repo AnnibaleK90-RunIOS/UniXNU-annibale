@@ -7,6 +7,7 @@
  * pulls in are supplied here; the hardware implementations are ported in their
  * own files as the port advances.
  */
+#include <kern/clock.h>
 #include <sys/param.h>
 #include <sys/systm.h>
 #include <sys/sysctl.h>
@@ -26,6 +27,7 @@ extern int vprintf(const char *fmt, va_list ap);
 /* HackiOS loader state, consumed by the display recording path and adreno8. */
 uint64_t loader_recording[3];
 uint64_t loader_sound[3];
+uint64_t loader_stub_slot[4];
 
 void
 loader_log_line(const char *line)
@@ -69,9 +71,6 @@ annibale_tl(const char *format, ...)
 	va_end(ap);
 	(void)line;
 }
-
-/* sysctl tree node the adreno8 statistics hang off. */
-struct sysctl_oid_list sysctl__kern_annibale_children;
 
 /* Sensors and the dark-sleep HUD are optional diagnostics for the renderer. */
 int
@@ -315,18 +314,6 @@ annibale_panel_power(bool on)
 	(void)on;
 }
 
-int
-annibale_battery_external(void)
-{
-	return 0;
-}
-
-int
-annibale_battery_temperature(void)
-{
-	return -273;
-}
-
 bool
 annibale_battery_power_hud(void *out, uint32_t out_size)
 {
@@ -396,18 +383,6 @@ annibale_jpeg_submit_job(uint32_t selector, struct applejpeg_encode_ext *io_payl
 	return 0;
 }
 
-enum annibale_adc5_err
-annibale_adc5_read(enum annibale_adc5_chan_id id, struct annibale_adc5_reading *out)
-{
-	(void)id;
-	if (out != NULL) {
-		out->valid = false;
-		out->err = ANN_ADC5_ERR_BUS;
-		out->completed_at = 0;
-	}
-	return ANN_ADC5_ERR_BUS;
-}
-
 bool
 annibale_camera_smmu_bank_retained(uint32_t bank)
 {
@@ -432,4 +407,38 @@ __udivti3(__uint128_t numerator, __uint128_t denominator)
 		}
 	}
 	return quotient;
+}
+
+/* AnnibaleBattery.cpp publishes these readings through IOKit; the state
+ * machine is already ported, the service layer comes with the battery port. */
+void
+AnnibaleBatteryReport(const void *state, unsigned size)
+{
+	(void)state;
+	(void)size;
+}
+
+uint64_t
+annibale_rest_deadline(uint32_t ms, uint32_t off_ms)
+{
+	AbsoluteTime deadline;
+
+	(void)off_ms;
+	clock_interval_to_deadline(ms, NSEC_PER_MSEC, &deadline);
+	return deadline;
+}
+
+void
+annibale_touch_post(uint32_t type, uint32_t finger, uint32_t x, uint32_t y)
+{
+	(void)type;
+	(void)finger;
+	(void)x;
+	(void)y;
+}
+
+bool
+loader_return_quiescing(void)
+{
+	return false;
 }

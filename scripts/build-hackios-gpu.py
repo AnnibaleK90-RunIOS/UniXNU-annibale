@@ -156,6 +156,10 @@ bsd_lines = ['bsd/dev/annibale/annibale_gpu_dispatch.c\tstandard',
              'bsd/dev/annibale/annibale_rpmh.c\tstandard',
              'bsd/dev/annibale/annibale_apps_smmu.c\tstandard',
              'bsd/dev/annibale/annibale_llcc.c\tstandard',
+             'bsd/dev/annibale/annibale_spmi_adc5.c\tstandard',
+             'bsd/dev/annibale/annibale_battery_state.c\tstandard',
+             'bsd/dev/annibale/annibale_buttons.c\tstandard',
+             'bsd/dev/annibale/annibale_wake_pin.c\tstandard',
              'bsd/dev/hackios_port_support.c\tstandard',
              'bsd/dev/hackios_firmware_blobs.c\tstandard']
 bsd_lines += [f'bsd/dev/adreno8/{name}\tstandard' for name in ADRENO8]
