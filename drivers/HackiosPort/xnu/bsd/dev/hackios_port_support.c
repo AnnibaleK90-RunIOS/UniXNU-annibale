@@ -21,6 +21,7 @@
 #include <sys/annibale_input.h>
 #include <sys/annibale_spmi_adc5.h>
 #include <sys/annibale_jpeg.h>
+#include <sys/annibale_qrtr.h>
 #include "annibale/annibale_qtee.h"
 
 extern int vprintf(const char *fmt, va_list ap);
@@ -61,19 +62,6 @@ loader_set_scanout_pa(uint64_t pa)
 }
 
 /* HackiOS prints through annibale_tl() with a 320 byte line buffer. */
-/* Sensors and the dark-sleep HUD are optional diagnostics for the renderer. */
-int
-annibale_sensors_accel_xyz(int32_t xyz[3], uint64_t *received_at)
-{
-	if (xyz != NULL) {
-		xyz[0] = xyz[1] = xyz[2] = 0;
-	}
-	if (received_at != NULL) {
-		*received_at = 0;
-	}
-	return -1;
-}
-
 bool
 annibale_soc_sleep_hud(struct annibale_sleep_hud *out)
 {
@@ -450,4 +438,41 @@ annibale_qtee_nfc_secure_check(struct annibale_qtee_nfc_result *res_out)
 
 void MiniAHSFirmwareReadyNotifierStart(void) { }
 
-void annibale_sensors_init(void) { }
+
+const struct annibale_qrtr_ops annibale_qrtr = { 0 };
+void annibale_qrtr_fresh(void) { }
+void annibale_rest(uint32_t ms, uint32_t off_ms)
+{
+	(void)off_ms;
+	delay_for_interval(ms, NSEC_PER_MSEC);
+}
+int annibale_cpufreq_thermal_snapshot(struct annibale_thermal_snapshot_v1 *out)
+{
+	if (out != NULL) {
+		memset(out, 0, sizeof(*out));
+	}
+	return -1;
+}
+int annibale_spu_post_event(uint64_t registry_id, const void *data, uint32_t length)
+{
+	(void)registry_id; (void)data; (void)length;
+	return -1;
+}
+int annibale_spu_set_virtual_id(uint64_t value)
+{
+	(void)value;
+	return -1;
+}
+void loader_log_line_sync(const char *line)
+{
+	loader_log_line(line);
+}
+int ufshc_read_case_temp(int32_t *deci_c_out, uint64_t *captured_at_out,
+    uint32_t *raw_out, uint32_t *flags_out)
+{
+	if (deci_c_out != NULL) *deci_c_out = 0;
+	if (captured_at_out != NULL) *captured_at_out = 0;
+	if (raw_out != NULL) *raw_out = 0;
+	if (flags_out != NULL) *flags_out = 0;
+	return -1;
+}

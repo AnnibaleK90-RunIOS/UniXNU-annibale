@@ -165,6 +165,7 @@ bsd_lines = ['bsd/dev/annibale/annibale_gpu_dispatch.c\tstandard',
              'bsd/dev/annibale/annibale_nfc.c\tstandard',
              'bsd/dev/annibale/annibale_haptic.c\tstandard',
              'bsd/dev/annibale/annibale_torch.c\tstandard',
+             'bsd/dev/annibale/annibale_sensors.c\tstandard',
              'bsd/dev/hackios_port_support.c\tstandard',
              'bsd/dev/hackios_firmware_blobs.c\tstandard']
 bsd_lines += [f'bsd/dev/adreno8/{name}\tstandard' for name in ADRENO8]
