@@ -37,9 +37,17 @@ roots = [
   "com.apple.kext.CoreTrust", "com.apple.security.sandbox",
   "com.apple.iokit.IOStorageFamily", "com.apple.iokit.IOHIDFamily",
   "com.apple.iokit.IOCryptoAcceleratorFamily",
-  "com.apple.iokit.IOGPUFamily", "com.apple.iokit.IOSurface",
-  "com.apple.iokit.IOMobileGraphicsFamily", "com.apple.iokit.IOAudio2Family",
-  "com.apple.iokit.IOReportFamily",
+  "com.apple.iokit.IOAudio2Family", "com.apple.iokit.IOReportFamily",
+  # HackiOS K90 hardware port replaces the graphics/GPU/IOSurface/scaler/backlight
+  # kexts with build-in classes; omit the originals so OSMetaClass does not see
+  # duplicate class names (AppleARMBacklight, IOMobileFramebuffer, IOGPU, ...).
+  "!com.apple.driver.AppleARMPlatform",
+  "!com.apple.driver.AppleM2ScalerCSCDriver",
+  "!com.apple.driver.AppleJPEGDriver",
+  "!com.apple.iokit.IOMobileGraphicsFamily",
+  "!com.apple.iokit.IOMobileGraphicsFamily-DCP",
+  "!com.apple.iokit.IOGPUFamily",
+  "!com.apple.iokit.IOSurface",
 ]
 
 [adt.root.string]

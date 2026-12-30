@@ -4,3 +4,8 @@
 __pycache__/
 *.pyc
 .DS_Store
+
+# Qualcomm GPU firmware staged for local/cloud bring-up builds (see firmware/README.md)
+drivers/HackiosPort/firmware/*.bin
+drivers/HackiosPort/firmware/*.fw
+drivers/HackiosPort/firmware/*.mbn
