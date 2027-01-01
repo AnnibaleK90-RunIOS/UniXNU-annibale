@@ -298,3 +298,10 @@
 - 内核 `20261231T211736Z-2e63fa` 构建成功，`kernel.macho` SHA-256 为 `113ddb1930ab67cb8026a68413b3f248af7d6b6fbd13980c4a20cf2ea7485542`；payload/bootimg `20261231T212001Z-58fd7f` 生成 `boot-touch-on.img`，SHA-256 为 `639bbc6c4f0511cce74de0652fd7fd7c30c9f85e77b0e9feccd0ae69ccba1021`。
 - 真机启动确认：`AnnibaleInput: touch HID device published`、`buttons HID device published`、`HID sink installed`，Goodix 识别到触控芯片并开始轮询；但约 5 分钟内仍无 `MiniIOSurface`、无 `swap`、无 `first_frame`，设备随后失去 T733 响应（命令缓冲返回 `command too long`），无 panic。
 - 结论：触摸 HID 发布本身已恢复，但显示/用户态首帧与设备稳定性仍未闭环；下一步需要区分 HID 事件驱动与显示 selector 88 路径分别造成的阻塞。
+
+### 2027-01-01 256 GiB unixnu 与 B 槽完整部署
+
+- 从 Android `userdata` 尾部划出 256 GiB `unixnu`（LBA `61514496..128623359`），Android 保留约 221.237 GiB；分区校验与 A 槽 Android 回退均通过真机验证。
+- 云构建生成 kernel、package、UEFI firmware、payload 与 boot；原始 boot 经 AVB hash footer 封装为 96 MiB `boot_b`，关闭 `vbmeta_b` 验证后 B 槽可通过 LK 引导。
+- B 槽实测到达 iOS 锁屏；锁屏后设备失去 USB 并停止响应，运行时稳定性仍未解决。A 槽 Android 已作为回退保留，`/data` 约 221 GiB 且 `su` 可用。
+- 完整安装步骤与记录见 [unixnu-install.md](unixnu-install.md)，分区细节见 [unixnu-partitioning.md](unixnu-partitioning.md)。

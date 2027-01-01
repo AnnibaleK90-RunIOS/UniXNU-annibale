@@ -2,7 +2,7 @@
 
 REDMI K90（`annibale`，SM8750 / 骁龙 8 至尊版，Adreno 830）的 [UniXNU](https://github.com/UniXNU/UniXNU) 设备端口仓库。
 
-> **状态：4K 内核镜像已能通过 EL1/MMU 进入 `arm_init`，正在处理早期启动 panic；尚未到 `bsd_init` / launchd，也没有用户态。** UEFI 菜单与 SPMI 按键、2 GiB DarwinBoot 窗口、panic 屏均已在真机验证。`payload.runtime.enabled = false`，还没有 Data 种子和信任缓存。真机只做 `fastboot boot`，不写分区，Android 双系统保留在另一槽位。
+> **状态：A 槽 Android 与 B 槽 UniXNU 已完成 256 GiB `unixnu` 分区上的全新部署。B 槽通过封装后的 96 MiB `boot_b` 引导到 iOS 锁屏；锁屏后设备失去 USB 并停止响应，运行时稳定性仍未解决。A 槽 Android 保留为回退，`/data` 约 221 GiB 且 `su` 可用。**
 
 ## 目标
 
@@ -15,10 +15,17 @@ REDMI K90（`annibale`，SM8750 / 骁龙 8 至尊版，Adreno 830）的 [UniXNU]
 
 ## 当前进度
 
-- **已通过真机**：UEFI 菜单、SPMI PMIC 按键（PWR=Enter、VOL±）、panic 屏；2 GiB 窗口下 DarwinBoot 退出 boot services 并交接内核；EL1 启动代码、页表构造、MMU 开启、`arm_init`。
-- **已定位并修复**：16K 页表模式下 `msr SCTLR_EL1` 后卡死（改用 4K）；arm64e 缺少 `-fptrauth-function-pointer-type-discrimination` 导致原 corecrypto 的 `kmod_info.start` PAC 校验失败；XnuPrelink 24A446 符号缺失导致 corecrypto 调用未映射地址。
-- **当前目标**：切到 iOS 27.2.1（24B156）；XnuPrelink 带 24B156 审查映射（`fixtures/fileset-24B156-symbols.json`），OS profile 提供 iPhone18,2 的 prelink roots 和 AMFI `early_security_init`。当前最小 annibale 内核与 24B156 kext 之间仍有 668 个未解析引用，bring-up 镜像暂时在 `[kernel.prelink]` 里用 `--allow-missing` 生成，后续再逐项清零。
-- **尚未开始**：`bsd_init`、launchd、显示/触摸/存储/USB/GPU/网络/音频/基带等驱动和用户态；按 [docs/driver-port-map.md](docs/driver-port-map.md) 的优先级推进。
+- **已完成部署**：从 Android `userdata` 尾部划出 256 GiB `unixnu` 分区，Android 剩余 `userdata` 约 221.237 GiB；内核、payload、UEFI、根镜像与 B 槽引导镜像均已生成。
+- **B 槽可启动**：`boot_b` 使用 96 MiB 封装镜像并通过 K90 ABL 的 OS version/AVB 检查；B 槽启动到 iOS 锁屏，Android A 槽仍能正常启动和提供 root。
+- **驱动进展**：AnnibalePlatform、AnnibaleSMC、Adreno830、AnnibalePanel、AnnibaleInput、AnnibaleBattery/BatteryCore 已纳入内核与组件目录；NativeMetal 资源契约补入 A830 常量。
+- **当前阻塞**：锁屏后设备失去 USB 并停止响应；Data seed 仍为 2 GiB 开发种子，扩容到 256 GiB 需要 macOS；网络与音频尚未在 UniXNU 下验证。
+- **验证记录**：完整步骤与哈希见 [docs/unixnu-install.md](docs/unixnu-install.md)，分区流程见 [docs/unixnu-partitioning.md](docs/unixnu-partitioning.md)，组件布局见 [porting.toml](porting.toml)。
+
+## 下一步
+
+1. 采集 B 槽锁屏后失联时的 UEFI/kernel crash ring 与日志，区分显示、GPU 与电源路径。
+2. 修复锁屏稳定性后，再验证触摸、输入、网络、音频与长期运行。
+3. 有 macOS 主机时用 `seed-data-grow.py` 扩大 Data 种子，使其使用 `unixnu` 剩余空间。
 
 ## 文件说明
 

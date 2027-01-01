@@ -1,5 +1,8 @@
 # K90 HackiOS 硬件驱动移植矩阵
 
+> **2027-01-01 UniXNU 部署状态**：表中的 `device-verified` 是 HackiOS 侧驱动移植与上机证据；UniXNU 当前已在 256 GiB `unixnu` 分区完成 B 槽部署，可启动到 iOS 锁屏，但锁屏后设备失去 USB 并停止响应。完整 UniXNU 进度以 [porting.toml](../porting.toml) 和 [unixnu-install.md](unixnu-install.md) 为准。
+
+
 状态：`planned` / `ported-build` / `device-verified`。只有真机日志通过后才标 `device-verified`。
 硬件事实来源：HackiOS K90 内核 `xnu/files/bsd/dev/annibale`（213 文件）、`bsd/dev/adreno8`（17 文件）、`iokit/Kernel` 自定义驱动，以及 K90 真机 Android DT/固件核验记录（`k90-gpu/NativeMetal/docs/k90/device-verify-2026-12-30.md`）。完整文件清单见 `docs/hackios-hardware-inventory.txt`。
 
