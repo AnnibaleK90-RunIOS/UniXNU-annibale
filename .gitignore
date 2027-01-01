@@ -9,3 +9,6 @@ __pycache__/
 drivers/HackiosPort/firmware/*.bin
 drivers/HackiosPort/firmware/*.fw
 drivers/HackiosPort/firmware/*.mbn
+
+# Locally built Android partition helper.
+/scripts/partition/f2fs-resize

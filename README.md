@@ -33,6 +33,8 @@ REDMI K90（`annibale`，SM8750 / 骁龙 8 至尊版，Adreno 830）的 [UniXNU]
 | `patches/xnu/series` | 板级 XNU 补丁列表（SMP、PGO/link stubs、kernel stack shift） |
 | `proprietary-files.txt` | 固件输入清单，待从 K90 原厂固件填充哈希 |
 | `scripts/package.sh` | UniXNU 通用打包脚本（已把 `--os 27` 指向 iOS 27.2.1、默认 4K） |
+| `scripts/unixnu-partition.py` | K90 动态分区工具：从 Android `userdata` 尾部创建可设大小的 `unixnu` 分区 |
+| `docs/unixnu-partitioning.md` | 动态分区的检查、规划、应用与失败处理说明 |
 | `docs/driver-port-map.md` | HackiOS K90 驱动与 UniXNU SM8750 组件的逐项移植对照 |
 | `package/` | 板级打包资源目录，当前为空 |
 
