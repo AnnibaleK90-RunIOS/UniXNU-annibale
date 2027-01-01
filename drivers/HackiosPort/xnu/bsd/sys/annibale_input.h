@@ -72,6 +72,9 @@ void annibale_contact_post(uint32_t type, uint32_t finger, uint32_t x, uint32_t 
     enum annibale_contact_route route);
 /* For drivers; not from interrupt context. */
 void annibale_touch_post(uint32_t type, uint32_t finger, uint32_t x, uint32_t y);
+/* The native IOHIDDevice component takes over driver samples when its sink is set. */
+typedef void (*annibale_input_hid_sink_t)(uint32_t type, uint32_t finger, uint32_t x, uint32_t y);
+void annibale_input_set_hid_sink(annibale_input_hid_sink_t sink);
 
 /* The loader's GIC description of annibale, whose EPSS and RPMh blocks an annibale driver does drive. */
 bool annibale_platform_is_annibale(void);

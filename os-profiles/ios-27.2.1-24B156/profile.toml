@@ -70,15 +70,15 @@ effective-security-mode-sep = 1
 amfi-only-platform-code = 1
 
 [adt.product.string]
-product-name = "iPhone 17 Pro Max"
-product-description = "iPhone 17 Pro Max"
+product-name = "iPhone 17"
+product-description = "iPhone 17"
 artwork-device-idiom = "phone"
 artwork-display-gamut = "sRGB"
 app-macho-architecture = "arm64e"
 partition-style = "iOS"
 
 [adt.product.u32]
-artwork-device-subtype = 2868
+artwork-device-subtype = 2622
 artwork-scale-factor = 3
 thin-bezel = 1
 oled-display = 1

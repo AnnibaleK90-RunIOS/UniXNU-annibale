@@ -16,8 +16,8 @@ page_size = 4096
 
 [components]
 # Baseline selection that resolves against the published component catalog.
-# TODO: GPU is intentionally absent until an Adreno 830 kernel driver and NativeMetal
-# A830 support are available as pinned components.
+# The K90 Adreno 830 kernel service is the board Adreno830 component; the
+# userspace NativeMetal A830 backend remains independent.
 include = [
   "ArmDTPlatform",
   "ArmCpu",
@@ -28,6 +28,13 @@ include = [
   "VirtioMmioBlock",
   "VerifiedRoot",
   "AppleKeyStoreState",
+  "AnnibaleSMC",
+  "AnnibaleBattery",
+  "AnnibaleBatteryCore",
+  "AnnibaleInput",
+  "AnnibalePanel",
+  "Adreno830",
+  "AnnibalePlatform",
 ]
 
 [kernel]
@@ -39,7 +46,6 @@ archives = [
   "device:scripts/build-native-ufs.py",
   "device:scripts/build-native-usb-debug.py",
   "device:scripts/build-annibale-keystore.py",
-  "device:scripts/build-hackios-gpu.py",
   "device:scripts/build-fileset-reference-linux.py --lto",
 ]
 config_fragments = ["arch:configs/common.config", "soc:configs/sm8750.config", "os:configs/ios.config"]
@@ -79,7 +85,7 @@ ENABLE_SECUREBOOT = "0"
 volume = "UNIXNUAN"
 # K90 boot_b is 96 MiB; the packaged boot.img is compressed. The FAT
 # payload holds kernel + trust cache + Data seed (DBRDISK1) before compression.
-size_mib = 132
+size_mib = 160
 loader = "firmware"
 title = "UniXNU · annibale"
 # 24B156 StaticTrustCache + Cryptex1,SystemTrustCache + Cryptex1,AppTrustCache
@@ -87,7 +93,7 @@ title = "UniXNU · annibale"
 trust_cache_sha256 = ["a594ffa27f5bf71b9026ff25bc26afe93ff35474499a15f15f553f31dabf84be"]
 # 4 KiB CPU pages + native-4k-block-split.patch need the contiguous-hint path
 # disabled, or arm_vm_prot_finalize() asserts at arm_vm_init.c:1109.
-kernel_args = ["-v", "kernel_stack_pages=6", "use_contiguous_hint=0", "iokit_iomd_setownership_enabled=0", "native-ufs-root=1", "native-ufs-allow-unverified=1", "native-ufs-diagnostics=1", "native-ufs-root-uuid=2913A3C9-CACD-44DB-A47E-90F19C3610A5", "native-usb-debug=1", "hackios_port=1", "hackios_input=1", "hackios_buttons=1", "hackios_nfc=1", "hackios_haptic=1", "hackios_torch=1", "hackios_smc=1", "touchscreen=2", "buttons=1", "nfc=1", "haptic=1", "aks=1", "aks-sls=3", "smp=1", "armcpu-spi-ipi=1", "armcpu-self-ipi=1", "adreno8=23", "adreno8_pause=0", "adreno8_fine=0", "adreno8_watch=0", "adreno8_keep=1", "adreno8_return=0", "adreno8_speed=14", "adreno8_secure_preflight=4", "gpu_coherent=1", "fbwidth=1206", "fbheight=2622", "fbpitch=460", "fb_threads=2", "fb_flip=2", "fb_beat=0", "fb_hz=120", "fb_ca_hz=120", "fb_idle_probe=3", "fb_direct=1", "metal=1", "-apfs_shared_datavolume"]
+kernel_args = ["-v", "amfi_get_out_of_my_way=1", "launchd_unsecure_cache=1", "kernel_stack_pages=6", "use_contiguous_hint=0", "iokit_iomd_setownership_enabled=0", "native-ufs-root=1", "native-ufs-allow-unverified=1", "native-ufs-diagnostics=1", "native-ufs-root-uuid=2913A3C9-CACD-44DB-A47E-90F19C3610A5", "native-usb-debug=1", "battery=1", "touchscreen=2", "buttons=1", "nfc=1", "haptic=1", "aks=1", "aks-sls=3", "smp=1", "armcpu-spi-ipi=1", "armcpu-self-ipi=1", "adreno8=23", "adreno8_pause=0", "adreno8_fine=0", "adreno8_watch=0", "adreno8_keep=1", "adreno8_return=0", "adreno8_speed=14", "adreno8_secure_preflight=4", "gpu_coherent=1", "fbwidth=1206", "fbheight=2622", "fbpitch=460", "fb_threads=2", "fb_flip=2", "fb_beat=0", "fb_hz=120", "fb_ca_hz=120", "fb_idle_probe=0", "fb_direct=1", "metal=1", "gpu-addon=1", "-apfs_shared_datavolume"]
 panic_screen = true
 timeout = 5
 shutdown = false

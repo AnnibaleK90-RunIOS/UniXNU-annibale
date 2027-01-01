@@ -12,14 +12,14 @@ is the Adreno 830 GPU and display hardware path from HackiOS (`bsd/dev/adreno8`,
 
 ## Build and boot switches
 
-- `scripts/build-hackios-gpu.py` stages the XNU-shaped overlay under `xnu/`
-  into `.cache/xnu-work`, adds the `adreno8` + display IOKit sources to the
-  XNU build, embeds the four K90 GPU firmware blobs as read-only data, and
-  inserts the `hackios_port_boot()` hook after `devfs_kernel_mount`.
-- Boot arguments: `hackios_port=1` starts both GPU and display;
-  `hackios_gpu=1` starts only the Adreno 830 ladder; `hackios_display=1`
-  starts IOSurface/M2Scaler/JPEG/IOMobileFramebuffer/backlight.  With no
-  switch the port is linked but inert.
+- The XNU-shaped overlay is no longer injected by `scripts/build-hackios-gpu.py`.
+  The support sources and the kernel boot hook are built as the
+  `AnnibalePlatform` component archive; `board.toml` lists that component and
+  the XNU boot call is the `zzzzzzzzzzzzzzzzzzzzzz-annibale-platform-boot.patch`
+  patch series entry.
+- Hardware initialization is native and default-on. The boot hook publishes
+  IOSurface/M2Scaler/JPEG/IOMobileFramebuffer/backlight, starts the GPU ladder
+  and input/button/SMC services without `hackios_*` boot switches.
 - GPU firmware is staged locally under `drivers/HackiosPort/firmware/`
   (gitignored; hashes in that directory's README).  At least the four
   `gen80000_*` blobs are needed for the step-10/18/19 GPU bring-up.

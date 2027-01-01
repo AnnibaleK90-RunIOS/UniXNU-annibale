@@ -1,39 +1,60 @@
 --- a/osfmk/kern/thread.c
 +++ b/osfmk/kern/thread.c
-@@ -4439,3 +4439,57 @@
+@@ -131,6 +131,7 @@
+ #include <corpses/task_corpse.h>
+ #include <kern/kpc.h>
+ #include <vm/vm_map_xnu.h>
++#include <kern/backtrace.h>
+ 
+ #if CONFIG_PERVASIVE_CPI
+ #include <kern/monotonic.h>
+@@ -4459,3 +4460,92 @@
  	thread->t_dtrace_flags |= TH_DTRACE_EXECSUCCESS;
  }
  #endif /* CONFIG_DTRACE */
 +
-+/* T733 diagnostics: print one process's threads, their current user PC and
-+ * kernel frame-pointer chain.  Called from NativeUsbDebug's thread context. */
++
++/* T733 diagnostics: print one process's threads, their current user PC,
++ * user return addresses and kernel frame-pointer chain.  Called from
++ * NativeUsbDebug's thread context. */
++static errno_t
++t733_td_copy(void *map, void *dst, user_addr_t src, size_t size)
++{
++	return vm_map_read_user((vm_map_t) map, src, dst, size) == KERN_SUCCESS ? 0 : 1;
++}
++
 +void
 +native_task_dump_threads(task_t task, int pid, const char *label)
 +{
-+	thread_t thread;
++	thread_t thread, held[64];
++	unsigned int kept = 0;
++	vm_map_t map;
 +
 +	if (task == TASK_NULL) {
 +		return;
 +	}
 +	task_lock(task);
-+	printf("T733 TASKS: pid %d name %s threads %d\n", pid, label ? label : "?", task->thread_count);
++	printf("T733 TASKS: pid %d name %s threads %d slide 0x%x\n", pid,
++	    label ? label : "?", task->thread_count, task->task_shared_region_slide);
 +	queue_iterate(&task->threads, thread, thread_t, task_threads) {
 +		uint64_t pc = 0;
 +		if (thread->machine.upcb != NULL) {
 +			pc = get_saved_state_pc(thread->machine.upcb);
 +		}
 +		printf("T733 THREAD: pid %d tid %llu state %d wait %p pri %d pc 0x%llx\n",
-+		    pid, (unsigned long long)thread_tid(thread), thread->state,
++		    pid, (unsigned long long)thread->thread_id, thread->state,
 +		    (void *)(uintptr_t)thread->wait_event, (int)thread->sched_pri,
-+		    (unsigned long long)pc);
++		    (unsigned long long)ptrauth_strip((void *)pc, ptrauth_key_return_address));
 +		thread_kernel_state_t ks = thread_get_kernel_state(thread);
 +		if (ks != NULL) {
 +			uint64_t fp = ks->machine.ss.fp;
 +			uint64_t lr = ks->machine.ss.lr;
 +			uint64_t sp = ks->machine.ss.sp;
 +			printf("T733 KSTACK: pid %d tid %llu lr 0x%llx fp 0x%llx sp 0x%llx\n",
-+			    pid, (unsigned long long)thread_tid(thread),
-+			    (unsigned long long)lr, (unsigned long long)fp, (unsigned long long)sp);
++			    pid, (unsigned long long)thread->thread_id,
++			    (unsigned long long)ptrauth_strip((void *)lr, ptrauth_key_return_address),
++			    (unsigned long long)ptrauth_strip((void *)fp, ptrauth_key_frame_pointer),
++			    (unsigned long long)sp);
 +			uintptr_t bottom = (uintptr_t)thread->kernel_stack;
 +			uintptr_t top = bottom + kernel_stack_size;
 +			for (unsigned int n = 0; n < 32; n++) {
@@ -46,15 +67,37 @@
 +				if (ret == 0) {
 +					break;
 +				}
++				ret = (uintptr_t)ptrauth_strip((void *)ret, ptrauth_key_return_address);
 +				printf("T733 KFRAME: %u 0x%lx\n", n, (unsigned long)ret);
 +				next = (uintptr_t)ptrauth_strip((void *)next, ptrauth_key_frame_pointer);
-+				ret = (uintptr_t)ptrauth_strip((void *)ret, ptrauth_key_return_address);
 +				if (next <= f || next > top) {
 +					break;
 +				}
 +				fp = next;
 +			}
 +		}
++		if (kept < sizeof(held) / sizeof(held[0]) && thread->machine.upcb != NULL) {
++			held[kept++] = thread;
++		}
 +	}
++	map = task->map;
++	vm_map_reference(map);
 +	task_unlock(task);
++
++	for (unsigned int i = 0; i < kept; i++) {
++		uintptr_t frames[32];
++		struct backtrace_control ctl = BTCTL_INIT;
++		struct backtrace_user_info info = BTUINFO_INIT;
++		unsigned int count;
++
++		ctl.btc_user_thread = held[i];
++		ctl.btc_user_copy = t733_td_copy;
++		ctl.btc_user_copy_context = map;
++		count = backtrace_user(frames, sizeof(frames) / sizeof(frames[0]), &ctl, &info);
++		for (unsigned int n = 0; n < count; n++) {
++			printf("T733 UFRAME: pid %d tid %llu %u 0x%lx\n", pid,
++			    (unsigned long long)held[i]->thread_id, n, (unsigned long)frames[n]);
++		}
++	}
++	vm_map_deallocate(map);
 +}

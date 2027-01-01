@@ -1,0 +1,21 @@
+Subject: [PATCH] vm: retry swapfile creation after Data mounts
+
+--- a/osfmk/vm/vm_compressor_backing_store.c
++++ b/osfmk/vm/vm_compressor_backing_store.c
+@@ -864,6 +864,16 @@
+ 		if (vm_swap_create_file() == FALSE) {
+ 			vm_swapfile_last_failed_to_create_ts = now;
+ 			HIBLOG("low swap: failed to create swapfile\n");
++			/*
++			 * The first attempt runs before launchd has mounted the
++			 * Data volume, so /private/var/vm is still on the read-only
++			 * root. Wait past the normal creation delay and retry; the
++			 * next pass runs after Data is writable.
++			 */
++			assert_wait_timeout((event_t)&vm_swapfile_create_needed,
++			    THREAD_UNINT, 16000, 1000 * NSEC_PER_USEC);
++			thread_block(THREAD_CONTINUE_NULL);
++			continue;
+ 		} else {
+ 			vm_swapfile_last_successful_create_ts = now;
+ 		}

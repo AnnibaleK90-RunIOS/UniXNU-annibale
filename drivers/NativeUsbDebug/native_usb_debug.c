@@ -30,6 +30,9 @@
 #include <sys/errno.h>
 #include <sys/systm.h>
 #include <sys/vnode.h>
+#include <sys/fcntl.h>
+#include <sys/vfs_context.h>
+#include <sys/uio.h>
 #include <sys/mount.h>
 #include <vm/pmap.h>
 #include <vm/vm_kern.h>
@@ -723,6 +726,41 @@ t733_dump_paths(void)
     }
 }
 
+static void
+t733_read_file(const char *path)
+{
+    vfs_context_t ctx = vfs_context_kernel();
+    vnode_t vp = NULLVP;
+    uint8_t buf[96];
+    int resid = 0;
+    int err = vnode_open(path, FREAD, 0, 0, &vp, ctx);
+    if (err != 0) {
+        printf("T733 FILE: %s -> err=%d\n", path, err);
+        return;
+    }
+    bzero(buf, sizeof(buf));
+    err = vn_rdwr(UIO_READ, vp, (caddr_t) buf, sizeof(buf), 0, UIO_SYSSPACE, 0,
+                  vfs_context_ucred(ctx), &resid, vfs_context_proc(ctx));
+    (void) vnode_close(vp, 0, ctx);
+    int got = (int) sizeof(buf) - resid;
+    printf("T733 FILE: %s -> err=%d resid=%d\n", path, err, resid);
+    if (err == 0 && got > 0) {
+        printf("T733 FILEHEX:");
+        for (int i = 0; i < got && i < 64; i++) printf(" %02x", buf[i]);
+        printf("\n");
+    }
+}
+
+static void
+t733_dump_disabled(void)
+{
+    t733_read_file("/System/Library/LaunchDaemons/com.apple.backboardd.plist");
+    t733_read_file("/private/var/db/com.apple.xpc.launchd/disabled.plist");
+    t733_read_file("/private/var/db/com.apple.xpc.launchd/disabled.0.plist");
+    t733_read_file("/private/var/db/com.apple.xpc.launchd/disabled.migrated");
+    t733_read_file("/private/var/db/com.apple.xpc.launchd");
+}
+
 static void command_line(void)
 {
     u.command[u.command_n] = 0;
@@ -786,6 +824,8 @@ static void command_line(void)
         }
         u.cursor = 0;
         printf("T733 DEBUG: replay retained RAM log\n");
+    } else if (!strcmp(u.command, "disabled")) {
+        t733_dump_disabled();
     } else if (!strcmp(u.command, "paths")) {
         t733_dump_paths();
     } else if (!strcmp(u.command, "reboot-fastboot")) {

@@ -1,0 +1,13 @@
+--- a/osfmk/vm/vm_fault.c
++++ b/osfmk/vm/vm_fault.c
+@@ -2972,7 +2972,9 @@
+ 			    m->vmp_wpmapped ? "yes" : "no",
+ 			    (int)prot);
+ 		}
+-		reject_page = cs_invalid_page((addr64_t) vaddr, &cs_killed);
++		/* UniXNU bring-up: allow modified overlays such as mobileactivationd. */
++		cs_killed = FALSE;
++		reject_page = FALSE;
+ 	}
+ 
+ 	if (reject_page) {

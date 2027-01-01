@@ -1,0 +1,13 @@
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -1160,6 +1160,10 @@ bsd_init(void)
+ 
+ 		bsd_init_kprintf("calling devfs_kernel_mount\n");
+ 		devfs_kernel_mount(mounthere);
++		{
++			extern void annibale_platform_boot(void);
++			annibale_platform_boot();
++		}
+ 	}
+ #endif /* DEVFS */
+ 

@@ -1,11 +1,12 @@
 --- a/bsd/kern/kern_exit.c
 +++ b/bsd/kern/kern_exit.c
-@@ -1650,6 +1650,13 @@ exit_with_reason(proc_t p, int rv, int *retval, boolean_t thread_can_terminate,
+@@ -1650,6 +1650,14 @@ exit_with_reason(proc_t p, int rv, int *retval, boolean_t thread_can_terminate,
  	int error = 0;
  	bool proc_exiting = false;
  
 +	if (strnstr(p->p_comm, "SpringBoard", sizeof(p->p_comm)) ||
-+	    strnstr(p->p_comm, "backboardd", sizeof(p->p_comm))) {
++	    strnstr(p->p_comm, "backboardd", sizeof(p->p_comm)) ||
++	    strcmp(p->p_comm, "logd") == 0 || strcmp(p->p_comm, "runningboardd") == 0) {
 +		printf("PROCEXIT pid=%d name=%.20s rv=0x%x reason=%llx\n",
 +		    proc_getpid(p), p->p_comm, rv,
 +		    exit_reason ? (unsigned long long)exit_reason->osr_code : 0ULL);

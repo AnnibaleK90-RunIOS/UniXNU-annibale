@@ -1,0 +1,19 @@
+--- a/osfmk/kern/task.c
++++ b/osfmk/kern/task.c
+@@ -8630,13 +8630,13 @@
+ static void
+ task_fatal_port_no_senders(ipc_port_t port, __unused mach_port_mscount_t mscount)
+ {
+-	kern_return_t kr;
+-
+ 	task_id_token_t token = ipc_kobject_get_stable(port, IKOT_TASK_FATAL);
+ 
+ 	assert(token != NULL);
+ 	if (token) {
+-		kr = task_identity_token_try_sigkill(token); /* takes a reference on task */
++		/* UniXNU bring-up: without a resource-notify receiver the fatal port's
++		 * no-senders notification must not kill the task over the small default
++		 * kqworkloop limits. */
+ 		task_id_token_release(token); /* consumes ref given by notification */
+ 	}
+ }

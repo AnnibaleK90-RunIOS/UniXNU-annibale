@@ -1,0 +1,12 @@
+--- a/osfmk/kern/task.c
++++ b/osfmk/kern/task.c
+@@ -8728,6 +8728,9 @@
+ 	if (pid == 0 || pid == 1) {
+ 		return;
+ 	}
++	if (hard_limit <= 1) {
++		return;
++	}
+ 
+ 	os_log(OS_LOG_DEFAULT, "process %s[%d] caught allocating too many kqworkloops. \
+ 	    Num of kqworkloops allocated %u; \n", procname, pid, current_size);

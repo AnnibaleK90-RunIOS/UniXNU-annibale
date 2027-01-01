@@ -25,3 +25,14 @@ zzzzzzzzzzzzz-crash-notify-log.patch
 zzzzzzzzzzzzzz-annibale-keystore-probe.patch
 zzzzzzzzzzzzzzz-process-exit-log.patch
 zzzzzzzzzzzzzzzz-sigkill-log.patch
+zzzzzzzzzzzzzzzzzzz-resource-violation-log.patch
+zzzzzzzzzzzzzzzzzzzz-fatal-port-no-senders-bypass.patch
+
+zzzzzzzzzzzzzzzzz-launchd-xpc-mount.patch
+zzzzzzzzzzzzzzzzzzzzz-launch-constraint-bypass.patch
+zzzzzzzzzzzzzzzzzzzzzz-ios27-spawnattr-layout.patch
+zzzzzzzzzzzzzzzzzzzzzzz-page-validation-bypass.patch
+zzzzzzzzzzzzzzzzzzzzzz-annibale-platform-boot.patch
+
+zzzzzzzzzzzzzzzzzzzzzzz-annibale-smc-sandbox.patch
+zzzzzzzzzzzzzzzzzzzzzzzz-annibale-swapfile-retry.patch

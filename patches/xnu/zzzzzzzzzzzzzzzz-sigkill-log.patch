@@ -1,16 +1,24 @@
 --- a/bsd/kern/kern_sig.c	2026-12-23 17:07:49.735211945 +0800
 +++ b/bsd/kern/kern_sig.c	2026-12-30 22:49:11.544083108 +0800
-@@ -2070,6 +2070,14 @@
+@@ -2070,6 +2070,22 @@
  
  	mask = sigmask(signum);
  	prop = sigprop[signum];
 +	if (signum == SIGKILL && p &&
 +	    (strnstr(p->p_name, "SpringBoard", sizeof(p->p_name)) ||
-+	     strnstr(p->p_name, "backboardd", sizeof(p->p_name)))) {
++	     strnstr(p->p_name, "backboardd", sizeof(p->p_name)) ||
++	     strcmp(p->p_name, "logd") == 0 || strcmp(p->p_name, "runningboardd") == 0)) {
 +		proc_t sp = current_proc();
-+		printf("SIGKILLLOG pid=%d name=%.20s sender=%d/%.20s flavor=%d reason=%llx\n",
++		unsigned long c0 = (unsigned long)__builtin_return_address(0);
++		unsigned long c1 = (unsigned long)__builtin_return_address(1);
++		printf("SIGKILLLOG pid=%d name=%.20s sender=%d/%.20s flavor=%d ns=%d reason=%llx c0=%lx c1=%lx\n",
 +		    proc_getpid(p), p->p_name, sp ? proc_getpid(sp) : -1, sp ? sp->p_name : "kernel",
-+		    flavor, signal_reason ? (unsigned long long)signal_reason->osr_code : 0ULL);
++		    flavor, signal_reason ? (int)signal_reason->osr_namespace : -1,
++		    signal_reason ? (unsigned long long)signal_reason->osr_code : 0ULL, c0, c1);
++		if (strcmp(p->p_name, "logd") == 0) {
++			extern void native_task_dump_threads(task_t, int, const char *);
++			native_task_dump_threads(proc_task(p), proc_getpid(p), p->p_name);
++		}
 +	}
  
  #if SIGNAL_DEBUG

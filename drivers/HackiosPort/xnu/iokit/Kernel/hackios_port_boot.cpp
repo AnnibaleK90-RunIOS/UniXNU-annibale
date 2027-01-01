@@ -24,44 +24,27 @@
 extern "C" void adreno8_init(void);
 extern "C" void annibale_input_init(void);
 extern "C" void annibale_buttons_init(void);
+extern "C" bool annibale_input_hid_start(uint32_t flags);
 extern "C" void annibale_nfc_init(void);
 extern "C" void annibale_haptic_init(void);
 extern "C" void annibale_torch_init(void);
 extern "C" void annibale_fp_init(void);
 extern "C" bool AnnibaleSMCStart(void);
-extern "C" bool AnnibaleBatteryStart(void);
+extern "C" void annibale_battery_init(void);
 
 extern "C" void
 hackios_port_boot(void)
 {
     static bool booted = false;
-    uint32_t master = 0, gpu = 0, display = 0, input = 0, buttons = 0, nfc = 0, haptic = 0, torch = 0, fp = 0, smc = 0, battery = 0;
+    uint32_t gpu = 1, display = 1, input = 0, buttons = 1, nfc = 1, haptic = 1, torch = 1, fp = 0, smc = 1, battery = 0;
     IOService *root;
 
     if (booted) {
         return;
     }
     booted = true;
-    (void)PE_parse_boot_argn("hackios_port", &master, sizeof(master));
-    (void)PE_parse_boot_argn("hackios_gpu", &gpu, sizeof(gpu));
-    (void)PE_parse_boot_argn("hackios_display", &display, sizeof(display));
-    (void)PE_parse_boot_argn("hackios_input", &input, sizeof(input));
-    (void)PE_parse_boot_argn("hackios_buttons", &buttons, sizeof(buttons));
-    (void)PE_parse_boot_argn("hackios_nfc", &nfc, sizeof(nfc));
-    (void)PE_parse_boot_argn("hackios_haptic", &haptic, sizeof(haptic));
-    (void)PE_parse_boot_argn("hackios_torch", &torch, sizeof(torch));
-    (void)PE_parse_boot_argn("hackios_fp", &fp, sizeof(fp));
-    (void)PE_parse_boot_argn("hackios_smc", &smc, sizeof(smc));
-    (void)PE_parse_boot_argn("hackios_battery", &battery, sizeof(battery));
-    if (master != 0) {
-        gpu = display = 1;
-    }
-    if (gpu == 0 && display == 0 && input == 0 && buttons == 0 && nfc == 0 && haptic == 0 && torch == 0 && fp == 0 && smc == 0 && battery == 0) {
-        IOLog("HackiosPort: compiled in, inert (add hackios_port=1 or hackios_gpu=1 / hackios_display=1)\n");
-        return;
-    }
     root = IOService::getServiceRoot();
-    IOLog("HackiosPort: boot hook gpu=%u display=%u root=%p\n", gpu, display, root);
+    IOLog("HackiosPort: platform boot gpu=%u display=%u root=%p\n", gpu, display, root);
     if (gpu != 0) {
         adreno8_init();
     }
@@ -71,6 +54,18 @@ hackios_port_boot(void)
         MiniAppleJPEGStart(root);
         MiniIOMobileFramebufferStart(root);
         MiniAppleARMBacklightStart(root);
+    }
+    if (input != 0 || buttons != 0) {
+        uint32_t hid_flags = 0;
+        if (input != 0) {
+            hid_flags |= 1;
+        }
+        if (buttons != 0) {
+            hid_flags |= 2;
+        }
+        if (!annibale_input_hid_start(hid_flags)) {
+            IOLog("HackiosPort: native input HID devices unavailable, keeping /dev fallback\n");
+        }
     }
     if (input != 0) {
         annibale_input_init();
@@ -96,8 +91,6 @@ hackios_port_boot(void)
         }
     }
     if (battery != 0) {
-        if (!AnnibaleBatteryStart()) {
-            IOLog("HackiosPort: AnnibaleBattery start failed\n");
-        }
+        annibale_battery_init();
     }
 }

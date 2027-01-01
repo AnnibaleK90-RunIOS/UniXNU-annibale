@@ -1,0 +1,25 @@
+--- a/bsd/sys/spawn_internal.h
++++ b/bsd/sys/spawn_internal.h
+@@ -226,9 +226,9 @@
+ 
+ 	short       psa_jetsam_flags;           /* jetsam flags */
+ 	short           short_padding;          /* Padding for alignment issues */
+-	int         psa_priority;               /* jetsam relative importance */
+ 	int         psa_memlimit_active;        /* jetsam memory limit (in MB) when process is active */
+ 	int         psa_memlimit_inactive;      /* jetsam memory limit (in MB) when process is inactive */
++	int         psa_priority;               /* jetsam relative importance */
+ 
+ 	uint64_t        psa_qos_clamp;          /* QoS Clamp to set on the new process */
+ 	task_role_t     psa_darwin_role;           /* PRIO_DARWIN_ROLE to set on the new process */
+@@ -252,6 +252,11 @@
+ 	uint8_t         psa_launch_type;         /* type of launch for launch constraint enforcement */
+ 	uint16_t        psa_sec_flags;           /* flags for task_sec */
+ 
++	/* iOS 27 places its task security policy and sanitizer flags here. */
++	uint32_t        psa_task_security_policy;
++	uint8_t         psa_use_sanitizers;
++	uint8_t         psa_use_sanitizers_padding[3];
++
+ 	/* For exponential backoff */
+ 	uint32_t        psa_crash_count;
+ 	uint32_t        psa_throttle_timeout;

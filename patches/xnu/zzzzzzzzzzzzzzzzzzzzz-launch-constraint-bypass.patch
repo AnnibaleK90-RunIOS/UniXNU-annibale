@@ -1,0 +1,16 @@
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -8612,12 +8612,7 @@
+ 		goto done;
+ 	}
+ 
+-	/* call the launch constraints hook */
+-	os_reason_t launch_constraint_reason;
+-	if ((error = mac_proc_check_launch_constraints(p, imgp, &launch_constraint_reason)) != 0) {
+-		signature_failure_reason = launch_constraint_reason;
+-		goto done;
+-	}
++	/* UniXNU bring-up: launch constraints bypassed */
+ 
+ 	/*
+ 	 * Reject when there's subsystem root path set, but the image is restricted, and doesn't require

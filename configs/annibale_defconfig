@@ -12,7 +12,7 @@ CONFIG_XNU_ARMCPU_PLATFORM_SLEEP=n
 CONFIG_XNU_ARMCPU=y
 CONFIG_XNU_KERNEL_CHAINED_FIXUPS=y
 # CONFIG_XNU_NATIVE_LEGACY_DISPLAY is not set  # no display component selected yet
-# CONFIG_XNU_NATIVE_ADRENO is not set  # Adreno 830 component not selected yet
+# CONFIG_XNU_NATIVE_ADRENO is not set  # K90 uses the board Adreno830 component
 CONFIG_XNU_NATIVE_UFS=y
 # iOS 27 launchd needs the SystemOS cryptex union-mounted over / and the owner
 # cache startup selection (dyld no-ignition bit). The current bring-up image
@@ -33,4 +33,4 @@ CONFIG_XNU_OWNER_BOOT_MANIFEST=y
 CONFIG_XNU_OWNER_DATA_MOUNT=y
 CONFIG_XNU_OWNER_DATA_VOLUME_UUID="40133143-66A1-410C-ABFA-2755EE250E2B"
 # AppleKeyStoreState + K90 board probe (scripts/build-annibale-keystore.py).
-CONFIG_XNU_EXTRA_LD_ARCHIVES="-Wl,-force_load,{tree}/build/annibale-keystore/libAnnibaleKeyStore.a"
+CONFIG_XNU_EXTRA_LD_ARCHIVES="-Wl,-force_load,{tree}/build/annibale-keystore/libAnnibaleKeyStore.a -Wl,-force_load,{tree}/build/annibale-smc/libAnnibaleSMC.a -Wl,-force_load,{tree}/build/annibale-battery/libAnnibaleBattery.a -Wl,-force_load,{tree}/build/annibale-battery-core/libAnnibaleBatteryCore.a -Wl,-force_load,{tree}/build/annibale-input/libAnnibaleInput.a -Wl,-force_load,{tree}/build/annibale-panel/libAnnibalePanel.a -Wl,-force_load,{tree}/build/annibale-adreno830/libAdreno830.a -Wl,-force_load,{tree}/build/annibale-platform/libAnnibalePlatform.a"
