@@ -40,7 +40,16 @@ python3 scripts/unixnu-partition.py plan \
 
 `--size-gib` 接受小数，但换算后必须是 1 MiB 的整数倍，例如 `128`、`32.5`、`128.125`；需要精确到任意 MiB 时用 `--size-mib 131073`。`unixnu` 的容量正好等于请求值，末端按 1 MiB 向下对齐，较小的小尾巴会落在未分配间隙里。脚本会拒绝过大、过小、已有 `unixnu`、没有空闲 GPT 槽位或 F2FS 不占满当前 `userdata` 的状态。
 
-`plan` 还会把新的 F2FS 大小对齐到完整 2 MiB segment，并检查边界之后的 segment 是否全为空。只凭“分区里还有空闲空间”不能安全缩容；尾部 segment 仍有有效块时脚本直接拒绝，方案需要换更大的分区或先让 F2FS 回收尾部空间。
+`plan` 还会把新的 F2FS 大小对齐到完整 2 MiB segment，并检查边界之后的 segment 是否全为空。默认情况下，尾部 segment 仍有有效块时脚本直接拒绝，方案需要换更大的分区或先让 F2FS 回收尾部空间。K90 的 256 GiB 方案会切到当前活跃数据段之前，因此使用显式重定位选项：
+
+```sh
+python3 scripts/unixnu-partition.py plan \
+  --input out/unixnu-partition/256-inspect \
+  --size-gib 256 --allow-relocation \
+  --output out/unixnu-partition/256-plan
+```
+
+带 `--allow-relocation` 时，`plan` 会把尾部有效段数和块数写入 `plan.json`，`apply` 随后调用 Android 内核的 `F2FS_IOC_RESIZE_FS`。该 ioctl 会先把落在目标范围外的当前段移走，运行前台 GC 释放尾部，再缩小超级块。若内核返回 ENOSPC、`EAGAIN` 或缩容后的超级块与计划不符，`apply` 在写 GPT 之前停止。`apply` 不需要额外的重定位参数，它会读取 `plan.json` 中的 `allow_relocation`。
 
 输出目录里的 `plan.json` 记录：
 
@@ -94,6 +103,7 @@ lba_bytes = 4096
 
 ## 失败与边界
 
-- `segment_info` 读不到、F2FS 不覆盖整个 `userdata`、尾部段非空时，`plan` 拒绝生成方案；先重启 Android 让 `fs_mgr` 完成扩容，或调整 `--size-gib`。
+- `segment_info` 读不到、F2FS 不覆盖整个 `userdata` 时，`plan` 拒绝生成方案；先重启 Android 让 `fs_mgr` 完成扩容。
+- 尾部段非空时默认拒绝；确认内核支持在线 F2FS 重定位并接受移动尾部数据的风险后，才使用 `--allow-relocation`。缩容前保留 `inspect` 快照和原始 GPT 备份。
 - `apply` 开始前会检查 `--yes`，没有它不会执行破坏性写入。
 - 这里的分区操作依赖 Android 内核的在线缩容能力；原厂 recovery 不参与。源码和文档不记录设备序列号或本机目录，命令统一使用 `ANDROID_SERIAL` 等占位符。

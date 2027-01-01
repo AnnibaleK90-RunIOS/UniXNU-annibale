@@ -48,7 +48,7 @@ command += [
     '-I', str(DEVICE / 'drivers/NativeUfs'),
     '-I', str(ROOT / '.cache/xnu-work/osfmk'),
     '-DNATIVE_UFS_SM8750=1',
-    '-DUFS_ROOT_PARTITION="darwin"',
+    '-DUFS_ROOT_PARTITION="unixnu"',
     '-DNATIVE_UFS_READ_ONLY=1',
     '-DNATIVE_UFS_LOG_WRITES=1',
     '-mgeneral-regs-only',

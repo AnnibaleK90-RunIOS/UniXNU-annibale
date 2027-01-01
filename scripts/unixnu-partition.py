@@ -267,7 +267,7 @@ def parse_segment_info(text, segments_main):
     return valid
 
 
-def compute_f2fs_shrink(f2fs, requested_user_blocks, segment_valid):
+def compute_f2fs_shrink(f2fs, requested_user_blocks, segment_valid, allow_relocation=False):
     current = f2fs['block_count']
     segs = f2fs['segments_main']
     seg = f2fs['segment_blocks']
@@ -285,11 +285,16 @@ def compute_f2fs_shrink(f2fs, requested_user_blocks, segment_valid):
     new_segs = delta // seg
     require(0 < new_segs < segs, 'new F2FS segment count is invalid')
     bad = [i for i in range(new_segs, segs) if segment_valid.get(i, 0)]
-    require(not bad, f'{len(bad)} F2FS segments beyond the new boundary still contain valid blocks')
+    bad_blocks = sum(segment_valid.get(i, 0) for i in bad)
+    require(allow_relocation or not bad,
+            f'{len(bad)} F2FS segments beyond the new boundary still contain valid blocks')
     return dict(block_count_before=current, block_count_after=target,
+                block_count_result=current - ((current - target) // seg) * seg,
                 segment_blocks=seg, main_blkaddr=f2fs['main_blkaddr'],
                 segments_before=segs, segments_after=new_segs,
-                bytes_after=target * SECTOR)
+                bytes_after=target * SECTOR,
+                tail_valid_segments=len(bad), tail_valid_blocks=bad_blocks,
+                relocation_required=bool(bad))
 
 
 def adb_run(serial, args, binary=False):
@@ -415,7 +420,8 @@ def cmd_plan(args):
     require(len(users) == 1, 'userdata disappeared from generated GPT')
     require(f2fs['block_count'] == layout['old_userdata_blocks'],
             'F2FS does not fill the current userdata partition; refusing to guess its size')
-    f2fs_plan = compute_f2fs_shrink(f2fs, layout['userdata_blocks'], seg_valid)
+    allow_relocation = bool(getattr(args, 'allow_relocation', False))
+    f2fs_plan = compute_f2fs_shrink(f2fs, layout['userdata_blocks'], seg_valid, allow_relocation)
     out = ensure_empty_dir(args.output)
     write_bytes(out / 'gpt-primary.after', new_gpt.primary)
     write_bytes(out / 'gpt-backup.after', new_gpt.backup)
@@ -429,6 +435,7 @@ def cmd_plan(args):
                     start=layout['unixnu_start'], end=layout['unixnu_end'],
                     blocks=layout['unixnu_blocks'], bytes=layout['unixnu_bytes']),
         tail_gap_blocks=layout['tail_gap_blocks'], f2fs=f2fs_plan,
+        allow_relocation=allow_relocation,
         gpt=dict(table_blocks=layout['gpt_table_blocks'],
                  backup_table_offset=layout['gpt_backup_table_offset']),
         before=dict(gpt_primary_sha256=sha256_bytes(head),
@@ -456,11 +463,53 @@ def shell_dd_write(serial, file_path, disk, skip, seek, count):
     adb_su(serial, 'sync')
 
 
+def finish_gpt_write(serial, plan, plan_path, state):
+    disk = state['disk']
+    tb = plan['gpt']['table_blocks']
+    boff = plan['gpt']['backup_table_offset']
+    remote_dir = f'/data/local/tmp/unixnu-partition-{plan["files"]["gpt_primary_after"]["sha256"][:12]}'
+    # Write backup-first, and each header only after its table.  The final primary
+    # header is the commit point; the mounted /data must not be rebooted before it.
+    shell_dd_write(serial, f'{remote_dir}/gpt-backup.after', disk, boff,
+                   state['disk_blocks'] - 1 - tb, tb)
+    shell_dd_write(serial, f'{remote_dir}/gpt-backup.after', disk, 7,
+                   state['disk_blocks'] - 1, 1)
+    shell_dd_write(serial, f'{remote_dir}/gpt-primary.after', disk, 2, 2, tb)
+    shell_dd_write(serial, f'{remote_dir}/gpt-primary.after', disk, 1, 1, 1)
+    check = device_state(serial)
+    require(check['gpt_head'] == plan['_gpt_primary_after'].read_bytes(), 'primary GPT readback mismatch')
+    require(check['gpt_tail'] == plan['_gpt_backup_after'].read_bytes(), 'backup GPT readback mismatch')
+    print('apply complete; reboot required before the new partition table takes effect')
+    print('run: python3 scripts/unixnu-partition.py verify --plan ' + str(plan_path) + ' --serial ' + serial)
+
+
 def cmd_apply(args):
     require(args.yes, 'apply requires --yes after reviewing plan.json')
     plan_path = Path(args.plan)
     plan = load_plan(plan_path)
     state = device_state(args.serial)
+    if getattr(args, 'resume_after_shrink', False):
+        fplan = plan['f2fs']
+        expected_after = fplan.get('block_count_result')
+        if expected_after is None:
+            expected_after = fplan['block_count_after'] + (fplan['block_count_before'] - fplan['block_count_after']) % fplan['segment_blocks']
+        require(state['disk_blocks'] == plan['disk_blocks'], 'device disk size changed since plan')
+        require(sha256_bytes(state['gpt_head']) == plan['before']['gpt_primary_sha256'] and
+                sha256_bytes(state['gpt_tail']) == plan['before']['gpt_backup_sha256'],
+                'GPT changed since plan')
+        require(state['f2fs']['block_count'] == expected_after and
+                state['f2fs']['segments_main'] == fplan['segments_after'],
+                'F2FS is not at the planned post-shrink size; refusing to resume')
+        remote_dir = f'/data/local/tmp/unixnu-partition-{plan["files"]["gpt_primary_after"]["sha256"][:12]}'
+        adb_run(args.serial, ['shell', 'mkdir', '-p', remote_dir])
+        adb_run(args.serial, ['push', str(plan['_gpt_primary_after']), f'{remote_dir}/gpt-primary.after'])
+        adb_run(args.serial, ['push', str(plan['_gpt_backup_after']), f'{remote_dir}/gpt-backup.after'])
+        current = device_state(args.serial)
+        require(sha256_bytes(current['gpt_head']) == plan['before']['gpt_primary_sha256'] and
+                sha256_bytes(current['gpt_tail']) == plan['before']['gpt_backup_sha256'],
+                'GPT changed while staging files')
+        finish_gpt_write(args.serial, plan, plan_path, current)
+        return
     require(state['disk_blocks'] == plan['disk_blocks'], 'device disk size changed since plan')
     require(sha256_bytes(state['gpt_head']) == plan['before']['gpt_primary_sha256'] and
             sha256_bytes(state['gpt_tail']) == plan['before']['gpt_backup_sha256'],
@@ -470,7 +519,8 @@ def cmd_apply(args):
     require(state['f2fs']['segments_main'] == plan['f2fs']['segments_before'] and
             state['f2fs']['main_blkaddr'] == plan['f2fs']['main_blkaddr'],
             'F2FS geometry changed since plan')
-    compute_f2fs_shrink(state['f2fs'], plan['userdata']['new_blocks'], state['segment_valid'])
+    allow_relocation = bool(plan.get('allow_relocation', False))
+    compute_f2fs_shrink(state['f2fs'], plan['userdata']['new_blocks'], state['segment_valid'], allow_relocation)
     helper = Path(args.helper)
     require(helper.is_file(), f'helper not found: {helper}')
     magic = helper.read_bytes()[:20]
@@ -487,33 +537,22 @@ def cmd_apply(args):
     require(sha256_bytes(current['gpt_head']) == plan['before']['gpt_primary_sha256'] and
             sha256_bytes(current['gpt_tail']) == plan['before']['gpt_backup_sha256'],
             'GPT changed while staging files')
-    compute_f2fs_shrink(current['f2fs'], plan['userdata']['new_blocks'], current['segment_valid'])
+    compute_f2fs_shrink(current['f2fs'], plan['userdata']['new_blocks'], current['segment_valid'], allow_relocation)
     adb_su(args.serial, f'chmod 755 {remote_dir}/f2fs-resize')
     result = adb_su(args.serial, f'{remote_dir}/f2fs-resize /data {plan["f2fs"]["block_count_after"]}')
     require('done' in result, 'F2FS shrink helper did not report success')
     after_fs = parse_f2fs_superblock(adb_su(args.serial,
         f'dd if={current["mount_source"]} bs={SECTOR} count=1 2>/dev/null', binary=True))
-    require(after_fs['block_count'] == plan['f2fs']['block_count_after'],
+    fplan = plan['f2fs']
+    expected_after = fplan.get('block_count_result')
+    if expected_after is None:
+        expected_after = fplan['block_count_after'] + (fplan['block_count_before'] - fplan['block_count_after']) % fplan['segment_blocks']
+    require(after_fs['block_count'] == expected_after,
             'F2FS superblock does not match the planned size after shrink')
     require(after_fs['segments_main'] == plan['f2fs']['segments_after'],
             'F2FS superblock does not match the planned segment count after shrink')
     adb_su(args.serial, 'sync')
-    disk = current['disk']
-    tb = plan['gpt']['table_blocks']
-    boff = plan['gpt']['backup_table_offset']
-    # Write backup-first, and each header only after its table.  The final primary
-    # header is the commit point; the mounted /data must not be rebooted before it.
-    shell_dd_write(args.serial, f'{remote_dir}/gpt-backup.after', disk, boff,
-                   state['disk_blocks'] - 1 - tb, tb)
-    shell_dd_write(args.serial, f'{remote_dir}/gpt-backup.after', disk, 7,
-                   state['disk_blocks'] - 1, 1)
-    shell_dd_write(args.serial, f'{remote_dir}/gpt-primary.after', disk, 2, 2, tb)
-    shell_dd_write(args.serial, f'{remote_dir}/gpt-primary.after', disk, 1, 1, 1)
-    check = device_state(args.serial)
-    require(check['gpt_head'] == plan['_gpt_primary_after'].read_bytes(), 'primary GPT readback mismatch')
-    require(check['gpt_tail'] == plan['_gpt_backup_after'].read_bytes(), 'backup GPT readback mismatch')
-    print('apply complete; reboot required before the new partition table takes effect')
-    print('run: python3 scripts/unixnu-partition.py verify --plan ' + str(plan_path) + ' --serial ' + args.serial)
+    finish_gpt_write(args.serial, plan, plan_path, current)
 
 
 def cmd_verify(args):
@@ -548,12 +587,16 @@ def main(argv=None):
     p.add_argument('--input', required=True)
     add_size_args(p)
     p.add_argument('--output', required=True)
+    p.add_argument('--allow-relocation', action='store_true',
+                   help='let F2FS online shrink move cursor segments and GC the tail')
     p.set_defaults(func=cmd_plan)
     p = sub.add_parser('apply', help='shrink F2FS and write the planned GPT')
     p.add_argument('--plan', required=True)
     p.add_argument('--serial', required=True)
     p.add_argument('--helper', default=str(Path(__file__).resolve().parent / 'partition' / 'f2fs-resize'))
     p.add_argument('--yes', action='store_true')
+    p.add_argument('--resume-after-shrink', action='store_true',
+                   help='F2FS was already shrunk by a previous attempt; only write and verify GPT')
     p.set_defaults(func=cmd_apply)
     p = sub.add_parser('verify', help='verify the applied layout after reboot')
     p.add_argument('--plan', required=True)

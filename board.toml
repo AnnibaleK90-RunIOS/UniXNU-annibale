@@ -128,11 +128,16 @@ max_image_bytes = 100663296
 header_version = 4
 embed_ramdisk_in_kernel = true
 ramdisk_compression = "uefi-chunks"
+# K90 ABL rejects a slot boot image whose OS version is zero when it has no
+# usable AVB metadata; keep the stock Android 15 value in the header.
+os_version = "15.0.0"
+os_patch_level = "2026-02"
 
 [userdata]
-# Existing HackiOS darwin partition on this K90 (GPT read 2026-12-24): 16 GiB.
-first_lba = 72000512
-last_lba = 76194815
+# Dedicated UniXNU root/Data partition carved from the tail of Android userdata.
+partition = "unixnu"
+first_lba = 61514496
+last_lba = 128623359
 lba_bytes = 4096
 
 

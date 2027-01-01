@@ -218,6 +218,10 @@ class F2fsTests(unittest.TestCase):
         new_blocks = (f['end'] - f['start'] + 1) - 256 * 512 * 2
         with self.assertRaisesRegex(up.PartitionError, 'still contain valid blocks'):
             up.compute_f2fs_shrink(f2fs, new_blocks, seg)
+        plan = up.compute_f2fs_shrink(f2fs, new_blocks, seg, allow_relocation=True)
+        self.assertEqual(plan['tail_valid_segments'], 1)
+        self.assertEqual(plan['tail_valid_blocks'], 1)
+        self.assertTrue(plan['relocation_required'])
 
     def test_incomplete_segment_info(self):
         with self.assertRaisesRegex(up.PartitionError, 'incomplete'):
@@ -268,6 +272,24 @@ class PlanApplyTests(unittest.TestCase):
             # Planning must not modify the input snapshots.
             self.assertEqual((root / 'input' / 'gpt-primary.before').read_bytes(), f['head'])
 
+    def test_plan_requires_explicit_tail_relocation(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            f = small_fixture(tail_valid=1)
+            inp = self._make_input(root, f)
+            args = argparse.Namespace(input=str(inp), size_gib=None, size_mib='256',
+                                      output=str(root / 'plan-refused'))
+            with self.assertRaisesRegex(up.PartitionError, 'still contain valid blocks'):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    up.cmd_plan(args)
+            args = argparse.Namespace(input=str(inp), size_gib=None, size_mib='256',
+                                      output=str(root / 'plan-allowed'), allow_relocation=True)
+            with contextlib.redirect_stdout(io.StringIO()):
+                up.cmd_plan(args)
+            plan = json.loads((root / 'plan-allowed' / 'plan.json').read_text())
+            self.assertTrue(plan['allow_relocation'])
+            self.assertEqual(plan['f2fs']['tail_valid_segments'], 1)
+
     def test_apply_orders_backup_before_primary(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -281,11 +303,11 @@ class PlanApplyTests(unittest.TestCase):
             struct.pack_into('<H', h, 18, 183)
             helper.write_bytes(h)
             pre = self._device_state(f)
-            after_fs = up.parse_f2fs_superblock(make_sb(plan['f2fs']['block_count_after'],
+            after_fs = up.parse_f2fs_superblock(make_sb(plan['f2fs']['block_count_result'],
                                                          segments=plan['f2fs']['segments_after']))
             after_seg_text = make_segment_info(plan['f2fs']['segments_after'])
             post = self._device_state(f, gpt_after=(plan['files']['gpt_primary_after']['sha256'],
-                                                    None), sb=make_sb(plan['f2fs']['block_count_after'],
+                                                    None), sb=make_sb(plan['f2fs']['block_count_result'],
                                                                        segments=plan['f2fs']['segments_after']),
                                       f2fs=after_fs, seg_text=after_seg_text)
             # Use the real bytes in the final readback; only device_state is mocked.
@@ -297,7 +319,7 @@ class PlanApplyTests(unittest.TestCase):
                 if 'f2fs-resize /data' in command:
                     return 'f2fs-resize: done\n'
                 if command.startswith('dd if=/dev/block/dm-test'):
-                    return make_sb(plan['f2fs']['block_count_after'],
+                    return make_sb(plan['f2fs']['block_count_result'],
                                    segments=plan['f2fs']['segments_after'])
                 return '' if not binary else b''
             states = iter([pre, pre, post])

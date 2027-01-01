@@ -40,7 +40,7 @@ REDMI K90（`annibale`，SM8750 / 骁龙 8 至尊版，Adreno 830）的 [UniXNU]
 
 ## 构建流程
 
-在一个包含 UniXNU 主仓和本设备仓的目录里：
+完整安装、云构建、根镜像、boot_b 封装和刷写步骤见 [docs/unixnu-install.md](docs/unixnu-install.md)。核心命令如下（在一个包含 UniXNU 主仓、本设备仓和 UEFI 仓的目录里）：
 
 ```sh
 cd UniXNU
@@ -48,12 +48,17 @@ cd UniXNU
 ./unixnu fetch -D ../UniXNU-annibale
 ./unixnu status --json -D ../UniXNU-annibale
 ./unixnu build kernel -D ../UniXNU-annibale
-./unixnu build payload -D ../UniXNU-annibale --uefi ../uefi-annibale --unique-chip-id 00000001
+./unixnu build package -D ../UniXNU-annibale
+./unixnu build firmware -D ../UniXNU-annibale --uefi ../uefi-annibale
+./unixnu build payload -D ../UniXNU-annibale --uefi ../uefi-annibale \
+  --data-ramdisk $HOME/k90-builds/data-amfi.dbr \
+  --unique-chip-id 00000001
 ./unixnu bootimg -D ../UniXNU-annibale --uefi ../uefi-annibale \
-  --dtb ../uefi-annibale/Platforms/Xiaomi/annibalePkg/FdtBlob/sm8750-xiaomi-annibale.dtb
+  --dtb out/annibale/ios-27.2.1-24B156/annibale/device-tree/hardware.dtb
+./unixnu build userdata -D ../UniXNU-annibale
 ```
 
-产物在 `out/annibale/ios-27.2.1-24B156/annibale/`，具体 SHA-256 以当次构建的 `boot/boot.json` 和 `kernel/kernel.macho` 为准。
+`boot_b` 不能直接刷原始 `boot.img`：需要先用 `avbtool add_hash_footer` 补成 96 MiB 并写入 AVB 页脚，且 `os_version` 必须非零；具体命令和哈希校验见完整部署文档。产物在 `out/annibale/ios-27.2.1-24B156/annibale/`。
 
 ## Linux 主机构建注意事项
 

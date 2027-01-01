@@ -36,7 +36,7 @@
 #define GCC_UFS_PHY_RX_SYMBOL1_ENABLE 0x770cc
 // bus_aggr_clk in the board DT: gcc_aggre_ufs_phy_axi_clk, halt/enable 0x770e4, HW clock gating bit1
 #define GCC_AGGRE_UFS_PHY_AXI_ENABLE  0x770e4
-#define UFS_ROOT_PARTITION            "userdata"
+#define UFS_ROOT_PARTITION            "unixnu"
 #endif
 
 static inline bool ufsBusClocksOn(unsigned gdsc, unsigned axi, unsigned ahb, unsigned aggre)
