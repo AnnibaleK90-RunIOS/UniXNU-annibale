@@ -1,4 +1,4 @@
-# REDMI K90 (annibale) fresh iOS 26.6.2 adaptation: 4 KiB CPU + 4 KiB GPU SMMU pages.
+# REDMI K90 (annibale) fresh iOS 27.2.1 adaptation: 4 KiB CPU + 4 KiB GPU SMMU pages.
 CONFIG_XNU_ARM64_16K_PAGES=n
 CONFIG_XNU_NATIVE_CS_HASH_CACHE=y
 CONFIG_XNU_CRYPTO_BOOTSTRAP="source"

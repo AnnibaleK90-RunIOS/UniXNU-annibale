@@ -1,4 +1,4 @@
-# K90 23G90 boot-min
+# K90 24B156 V57AP boot-min
 
 在 `/home/icecat/rework` 执行：
 
@@ -7,7 +7,7 @@ node /home/icecat/dsh-remote-build/bin/nextmoe-remote run --project . -- 'K90_BU
 ```
 
 去掉 `--reuse-native` 重建 native 和 RELEASE LTO。工作目录为远端 UniXNU 的
-`out/annibale/ios-26.6.2-23G90-v57ap-strict-auto/annibale/prelink-auto`。
+`out/annibale/ios-27.2.1-24B156-v57ap-strict-auto/annibale/prelink-auto`。
 查看 `run.json` 和各阶段日志。`status --out DIR` 查看扫描结果。
 严格状态以 run.json 为准。失败不得签发镜像。正式 profile 仍为过渡配置。
 

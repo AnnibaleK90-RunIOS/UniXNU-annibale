@@ -3,7 +3,7 @@ schema_version = 1
 [device]
 name = "annibale"
 soc = "SM8750"
-os_profile = "ios-26.6.2-23G90-v57ap"
+os_profile = "ios-27.2.1-24B156-v57ap"
 summary = "K90 4 KiB boot-min: 254 D-tier targets unresolved; profile retains --allow-missing. PMK8550 and EL2 recovery hardware-unverified."
 
 [[area]]
@@ -11,7 +11,7 @@ id = "configuration"
 status = "planned"
 components = ["SoftwareAES", "AppleKeyStoreState"]
 paths = ["board.toml", "feeds.toml", "configs/**", ".gitmodules", ".github/**", ".gitignore"]
-inputs = ["Identify the SoC, target OS profiles (ios-26.6.2-23G90-v57ap default, optional macos-27.3-26C5035r override), security state (SoftwareAES, AppleKeyStoreState), and optional Apple ID compatibility (apple_auth_compat)."]
+inputs = ["Identify the SoC, target OS profiles (ios-27.2.1-24B156-v57ap default, optional macos-27.3-26C5035r override), security state (SoftwareAES, AppleKeyStoreState), and optional Apple ID compatibility (apple_auth_compat)."]
 configuration = ["Record board.toml fields, [arch] page_size = 16384, OS profile overrides, DTS properties, and defconfig selections (annibale_defconfig and optional annibale_4k_defconfig)."]
 procedure = ["Follow the configuration stage in the porting guide and record the actual commands."]
 findings = ["Collect the first configuration observation, its cause when established, and the resulting implementation decision."]

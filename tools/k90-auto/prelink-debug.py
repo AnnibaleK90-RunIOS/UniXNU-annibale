@@ -55,7 +55,7 @@ def fetch(build, destination):
         raise ValueError('remote worker failed')
     fields = dict(line.split('=', 1) for line in build['stdoutTail'].splitlines() if line.startswith('K90_') and '=' in line)
     folder = fields.get('K90_ARCHIVE', '')
-    if not re.fullmatch(r'out/annibale/ios-26\.6\.2-23G90-v57ap-strict-auto/annibale/prelink-auto/archive/[0-9]+', folder):
+    if not re.fullmatch(r'out/annibale/ios-27\.2\.1-24B156-v57ap-strict-auto/annibale/prelink-auto/archive/[0-9]+', folder):
         raise ValueError('unexpected archive')
     target = Path(tempfile.mkdtemp(prefix='k90-', dir=destination))
     remote = 'nextmoe-build:/srv/nextmoe-build/workspace/unixnu-rework-2662/UniXNU/' + folder
