@@ -1,16 +1,12 @@
 /dts-v1/;
-/include/ "sm8550.dtsi"
+/include/ "sm8750.dtsi"
 
 / {
-    model = "REQUIRED_BOARD_MODEL";
-    compatible = "vendor,REQUIRED_BOARD", "qcom,sm8550";
+    model = "REDMI K90 (annibale)";
+    compatible = "xiaomi,annibale", "qcom,sm8750";
 
-    // Replace address and size from the board memory map.
-    memory@0 {
+    memory@80000000 {
         device_type = "memory";
-        reg = <0 0 0 0>;
+        reg = <0x0 0x80000000 0x4 0x00000000>;
     };
 };
-
-// Set CPU status, reserved memory, peripheral wiring, and firmware inputs
-// from this board's hardware documentation.

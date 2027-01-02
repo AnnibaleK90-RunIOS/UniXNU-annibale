@@ -29,3 +29,44 @@ kernel = "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.u
 
 [device_tree]
 source = "device:dts/board.dts"
+include_dirs = ["soc:dts"]
+
+[bootimg]
+dtb = "build/annibale/annibale.dtb"
+
+[bootimg.image]
+header_version = 4
+embed_ramdisk_in_kernel = true
+ramdisk_compression = "uefi-chunks"
+
+[payload]
+volume = "UNIXNU"
+size_mib = 96
+loader = "firmware"
+title = "UniXNU"
+kernel_args = ["-v", "serial=3"]
+
+[payload.runtime]
+enabled = false
+tool = "scripts/build-boot-runtime.py"
+target = "ios27"
+build = "24C101"
+gpu_backend = "native"
+data_gib = 64
+trust_components = ["StaticTrustCache", "Cryptex1,SystemTrustCache"]
+
+[payload.adt]
+chip_id = "8150"
+unique_chip_id = "required"
+
+[package]
+unixnu = "../UniXNU"
+
+[package.defconfig]
+"ios-27.3.1-24C101-v57ap" = "annibale_defconfig"
+
+[firmware]
+config = "annibale"
+dsc = "Platforms/Xiaomi/annibalePkg/annibale.dsc"
+fd = "Build/annibalePkg/DEBUG_CLANGPDB/FV/SILICIUM_UEFI.fd"
+packages = ["{uefi}", "{tree}/package", "{tree}/drivers/DarwinBoot", "{edk2}"]
