@@ -7,8 +7,8 @@ stub_allow = ["telemetry", "optional-debug", "unused-io"]
 stub_deny = ["crypto", "security", "memory", "vm", "storage", "lock", "thread", "scheduler", "bsd"]
 
 [phases.boot-min]
-acceptance = ["no unresolved dependencies", "missing=stubbed=0", "APFS mount", "AMFI and sandbox active", "HID input"]
-# Smallest closure that can bring up crypto, APFS, AMFI, sandbox, trust and HID.
+acceptance = ["no unresolved dependencies", "missing=stubbed=0", "APFS mount", "AMFI and sandbox active"]
+# Smallest closure that can bring up crypto, APFS, AMFI, sandbox and trust; HID is deferred to the display/input phase.
 roots = [
   "com.apple.kec.corecrypto",
   "com.apple.filesystems.apfs",
@@ -17,7 +17,6 @@ roots = [
   "com.apple.security.sandbox",
   "com.apple.security.AppleImage4",
   "com.apple.kext.CoreTrust",
-  "com.apple.iokit.IOHIDFamily",
 ]
 exclude = [
   "com.apple.iokit.IOAVFamily",
