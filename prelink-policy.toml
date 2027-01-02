@@ -1,11 +1,13 @@
 schema_version = 1
 profile = "ios-26.6.2-23G90-v57ap"
+replacement_fields = ["provider", "service", "abi", "lifecycle", "failure_mode", "verification"]
 
 # Optional knobs consumed by scripts/prelink_policy.py and kits/XnuPrelink/prelink_auto.py.
 stub_allow = ["telemetry", "optional-debug", "unused-io"]
 stub_deny = ["crypto", "security", "memory", "vm", "storage", "lock", "thread", "scheduler", "bsd"]
 
 [phases.boot-min]
+acceptance = ["no unresolved dependencies", "missing=stubbed=0", "APFS mount", "AMFI and sandbox active", "HID input"]
 # Smallest closure that can bring up crypto, APFS, AMFI, sandbox, trust and HID.
 roots = [
   "com.apple.kec.corecrypto",

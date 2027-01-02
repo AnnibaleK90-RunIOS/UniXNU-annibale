@@ -1,4 +1,6 @@
-# Device template
+# REDMI K90 annibale
+
+[23G90 strict prelink and recovery](docs/prelink-auto.md): 254 D-tier targets block strict builds. Recovery is hardware-unverified.
 
 Follow [Port a device](https://unixnu.com/porting/) from input collection through publication. Complete the [driver adaptation checklist](https://unixnu.com/porting/drivers) before selecting board-dependent components.
 

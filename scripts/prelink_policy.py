@@ -40,6 +40,7 @@ def resolve_phase(policy: dict, phase: str, board: dict | None = None) -> tuple[
     selected_components = set()
     if board:
         selected_components = set(board.get("components", {}).get("include", []))
+    replaced = {}
     for item in spec.get("replace", []):
         apple = item.get("apple")
         component = item.get("component")
@@ -48,9 +49,17 @@ def resolve_phase(policy: dict, phase: str, board: dict | None = None) -> tuple[
         if apple in positive:
             raise ValueError(f"prelink-policy: replace target is also a root: {apple}")
         status = item.get("status", "active")
-        if status == "active" and board and component not in selected_components:
+        if status not in ('planned', 'active'):
+            raise ValueError(f'unknown replacement status: {status}')
+        if status == "active" and component not in selected_components:
             raise ValueError(f"prelink-policy: replace {apple} needs selected component {component}")
         if status != "planned":
+            for key in ('provider', 'service', 'abi', 'lifecycle', 'failure_mode', 'verification'):
+                if not isinstance(item.get(key), str) or not item[key].strip():
+                    raise ValueError(f'{apple}: missing service boundary {key}')
+            if apple in replaced:
+                raise ValueError(f'duplicate replacement {apple}')
+            replaced[apple] = component
             excluded.add(apple)
     roots = positive + ["!" + name for name in sorted(excluded) if name not in positive]
     report = {
@@ -58,6 +67,8 @@ def resolve_phase(policy: dict, phase: str, board: dict | None = None) -> tuple[
         "profile": policy["profile"],
         "phase": phase,
         "kept_roots": positive,
+        "replaced": replaced,
+        "counts": {"roots": len(positive), "excluded": len(excluded - replaced.keys()), "replaced": len(replaced)},
         "excluded": sorted(excluded),
         "replace": spec.get("replace", []),
         "roots": roots,
@@ -69,9 +80,11 @@ def update_profile(profile: Path, roots: list[str]) -> None:
     text = profile.read_text()
     value = ", ".join(json.dumps(r) for r in roots)
     replacement = f'"roots" = [{value}]'
-    new_text, count = re.subn(r'(?ms)^"roots" = \[[^\]]*\]', replacement, text, count=1)
+    new_text, count = re.subn(r'(?ms)^"roots" = \[[^\]]*\]', lambda _: replacement, text)
     if count != 1:
         raise ValueError(f'{profile}: expected one "roots" array')
+    if tomllib.loads(new_text)['kernel']['prelink']['roots'] != roots:
+        raise ValueError('wrong profile section')
     profile.write_text(new_text)
 
 
@@ -83,10 +96,20 @@ def main() -> int:
     ap.add_argument("--profile", type=Path)
     ap.add_argument("--write-profile", action="store_true")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument('--kernelcache', type=Path)
     args = ap.parse_args()
     policy = load_policy(args.policy)
     board = tomllib.loads(args.board.read_text()) if args.board else None
     roots, report = resolve_phase(policy, args.phase, board)
+    if args.kernelcache:
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'UniXNU/kits/XnuPrelink'))
+        from prelink_auto import closure_audit
+        audit = closure_audit(args.policy, args.phase, args.kernelcache)
+        report.update(audit, roots=roots)
+        if audit['blocked']:
+            print(json.dumps(report, indent=2))
+            return 1
     if args.write_profile:
         if not args.profile:
             ap.error("--write-profile needs --profile")
