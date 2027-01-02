@@ -1,0 +1,128 @@
+schema_version = 1
+profile = "ios-26.6.2-23G90-v57ap"
+
+# Optional knobs consumed by scripts/prelink_policy.py and kits/XnuPrelink/prelink_auto.py.
+stub_allow = ["telemetry", "optional-debug", "unused-io"]
+stub_deny = ["crypto", "security", "memory", "vm", "storage", "lock", "thread", "scheduler", "bsd"]
+
+[phases.boot-min]
+# Smallest closure that can bring up crypto, APFS, AMFI, sandbox, trust and HID.
+roots = [
+  "com.apple.kec.corecrypto",
+  "com.apple.filesystems.apfs",
+  "com.apple.iokit.IOStorageFamily",
+  "com.apple.driver.AppleMobileFileIntegrity",
+  "com.apple.security.sandbox",
+  "com.apple.security.AppleImage4",
+  "com.apple.kext.CoreTrust",
+  "com.apple.iokit.IOHIDFamily",
+]
+exclude = [
+  "com.apple.iokit.IOAVFamily",
+  "com.apple.iokit.IOGPUFamily",
+  "com.apple.iokit.IOSurface",
+  "com.apple.driver.AppleM2ScalerCSCDriver",
+]
+replace = []
+
+[phases.storage]
+roots = [
+  "com.apple.kec.corecrypto",
+  "com.apple.filesystems.apfs",
+  "com.apple.iokit.IOStorageFamily",
+  "com.apple.driver.AppleMobileFileIntegrity",
+  "com.apple.security.sandbox",
+  "com.apple.security.AppleImage4",
+  "com.apple.kext.CoreTrust",
+  "com.apple.iokit.IOHIDFamily",
+]
+exclude = [
+  "com.apple.iokit.IOAVFamily",
+  "com.apple.iokit.IOGPUFamily",
+  "com.apple.iokit.IOSurface",
+  "com.apple.driver.AppleM2ScalerCSCDriver",
+]
+replace = []
+
+[phases.display]
+roots = [
+  "com.apple.kec.corecrypto",
+  "com.apple.filesystems.apfs",
+  "com.apple.iokit.IOStorageFamily",
+  "com.apple.driver.AppleMobileFileIntegrity",
+  "com.apple.security.sandbox",
+  "com.apple.security.AppleImage4",
+  "com.apple.kext.CoreTrust",
+  "com.apple.iokit.IOHIDFamily",
+  "com.apple.iokit.IOMobileGraphicsFamily",
+  "com.apple.iokit.IOReportFamily",
+]
+exclude = [
+  "com.apple.iokit.IOAVFamily",
+  "com.apple.iokit.IOGPUFamily",
+  "com.apple.iokit.IOSurface",
+  "com.apple.driver.AppleM2ScalerCSCDriver",
+]
+replace = []
+
+[phases.gpu]
+roots = [
+  "com.apple.kec.corecrypto",
+  "com.apple.filesystems.apfs",
+  "com.apple.iokit.IOStorageFamily",
+  "com.apple.driver.AppleMobileFileIntegrity",
+  "com.apple.security.sandbox",
+  "com.apple.security.AppleImage4",
+  "com.apple.kext.CoreTrust",
+  "com.apple.iokit.IOHIDFamily",
+  "com.apple.iokit.IOMobileGraphicsFamily",
+  "com.apple.iokit.IOReportFamily",
+]
+exclude = [
+  "com.apple.iokit.IOAVFamily",
+  "com.apple.driver.AppleM2ScalerCSCDriver",
+]
+replace = [
+  { apple = "com.apple.iokit.IOGPUFamily", component = "Adreno830", status = "planned" },
+  { apple = "com.apple.iokit.IOSurface", component = "AnnibalePanel", status = "planned" },
+]
+
+# Full closure keeps the same breadth as the upstream 26.5.2 profile; optional
+# kexts are only added here after their dependencies have been reviewed.
+[phases.full]
+roots = [
+  "com.apple.AppleFSCompression.AppleFSCompressionTypeZlib",
+  "com.apple.driver.AppleARMPlatform",
+  "com.apple.driver.AppleARMWatchdogTimer",
+  "com.apple.driver.AppleAudioClockLibs",
+  "com.apple.driver.AppleEffaceableStorage",
+  "com.apple.driver.AppleIISController",
+  "com.apple.driver.AppleM2ScalerCSCDriver",
+  "com.apple.driver.AppleMobileFileIntegrity",
+  "com.apple.driver.ApplePMGR",
+  "com.apple.driver.IODARTFamily",
+  "com.apple.filesystems.apfs",
+  "com.apple.iokit.CoreAnalyticsFamily",
+  "com.apple.iokit.IOAVFamily",
+  "com.apple.iokit.IOAudio2Family",
+  "com.apple.iokit.IOCECFamily",
+  "com.apple.iokit.IOCryptoAcceleratorFamily",
+  "com.apple.iokit.IOGPUFamily",
+  "com.apple.iokit.IOHDCPFamily",
+  "com.apple.iokit.IOMobileGraphicsFamily",
+  "com.apple.iokit.IOReportFamily",
+  "com.apple.iokit.IOSlowAdaptiveClockingFamily",
+  "com.apple.iokit.IOStorageFamily",
+  "com.apple.iokit.IOSurface",
+  "com.apple.kec.Libm",
+  "com.apple.kec.corecrypto",
+  "com.apple.kext.AppleMatch",
+  "com.apple.kext.CoreTrust",
+  "com.apple.security.AppleImage4",
+  "com.apple.security.sandbox",
+  "com.apple.iokit.IOHIDFamily",
+]
+exclude = [
+  "com.apple.iokit.IOHIDEventDriver",
+]
+replace = []
