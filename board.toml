@@ -1,0 +1,31 @@
+schema_version = 2
+
+[board]
+name = "annibale"
+soc = "SM8750"
+soc_source = "sm8750"
+os_profile = "ios-27.3.1-24C101-v57ap"
+description = "REDMI K90 (annibale) fresh UniXNU adaptation for iPhone 17 (iPhone18,3 / V57AP) on iOS 27.3.1"
+kit = "annibale"
+
+[arch]
+page_size = 4096
+
+[components]
+include = ["ArmDTPlatform", "ArmCpu", "SoftwareAES", "XnuPrelink", "DarwinBoot"]
+
+[kernel]
+defconfig = "annibale_defconfig"
+archives = ["build-corecrypto-14.py", "build-corecrypto-14.py --namespace", "build-libpthread-kernel.py"]
+config_fragments = ["arch:configs/common.config", "os:configs/ios.config"]
+patch_series = ["arch:patches/xnu/series", "os:patches/xnu/series", "device:patches/xnu/series"]
+
+[kernel.prelink]
+tool = "kits/XnuPrelink/emit_prelink.py"
+kernel = "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped.noctf"
+
+[ipsw]
+"fetch" = ["KernelCache", "DeviceTree", "StaticTrustCache", "Cryptex1,SystemTrustCache"]
+
+[device_tree]
+source = "device:dts/board.dts"

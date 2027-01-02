@@ -1,0 +1,21 @@
+diff --git a/osfmk/arm64/loose_ends.c b/osfmk/arm64/loose_ends.c
+--- a/osfmk/arm64/loose_ends.c
++++ b/osfmk/arm64/loose_ends.c
+@@ -1133,3 +1133,17 @@
+ 
+ 	return func((void*)phystokv(dst64), bytes, arg);
+ }
++
++/*
++ * REDMI K90 (annibale) bring-up baseline for the ArmCpu platform hooks.
++ * These are zero/disable defaults only: the real PMGR/idle/display owner is
++ * the board platform component, which replaces them when it attaches.
++ */
++#include <stdbool.h>
++volatile unsigned int native_legacy_panel_off = 0;
++volatile unsigned int native_external_display_active = 0;
++volatile unsigned int sheng_system_sleeping = 0;
++void *arm64_platform_sleep_hook = 0;
++void *arm64_platform_idle_enter_hook = 0;
++void *arm64_platform_idle_resume_hook = 0;
++bool sheng_sched_has_active_gpu_render(void) { return false; }
